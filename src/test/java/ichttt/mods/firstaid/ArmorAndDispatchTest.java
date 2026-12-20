@@ -1,0 +1,350 @@
+package ichttt.mods.firstaid;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import java.lang.reflect.Method;
+import java.util.Collections;
+import java.util.List;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.util.DamageSource;
+import net.minecraft.util.EntityDamageSourceIndirect;
+import net.minecraft.world.World;
+import net.minecraftforge.common.ISpecialArmor;
+
+import org.apache.commons.lang3.tuple.Pair;
+import org.junit.Before;
+import org.junit.Test;
+
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
+import ichttt.mods.firstaid.api.IDamageDistribution;
+import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
+import ichttt.mods.firstaid.api.debuff.builder.DebuffBuilderFactory;
+import ichttt.mods.firstaid.api.enums.EnumDebuffSlot;
+import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
+import ichttt.mods.firstaid.common.EventHandler;
+import ichttt.mods.firstaid.common.apiimpl.FirstAidRegistryImpl;
+import ichttt.mods.firstaid.common.damagesystem.distribution.RandomDamageDistribution;
+import ichttt.mods.firstaid.common.damagesystem.distribution.StandardDamageDistribution;
+import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
+import ichttt.mods.firstaid.common.util.ArmorUtils;
+import ichttt.mods.firstaid.common.util.CommonUtils;
+
+public class ArmorAndDispatchTest {
+
+    private World serverWorld;
+
+    @Before
+    public void setUp() {
+        TestHarness.resetState();
+        serverWorld = TestHarness.createWorld(false);
+    }
+
+    @Test
+    public void test1710ArmorSlotMappingMatchesRules() {
+        assertEquals(0, EnumPlayerPart.ARMOR_SLOT_BOOTS);
+        assertEquals(1, EnumPlayerPart.ARMOR_SLOT_LEGGINGS);
+        assertEquals(2, EnumPlayerPart.ARMOR_SLOT_CHESTPLATE);
+        assertEquals(3, EnumPlayerPart.ARMOR_SLOT_HELMET);
+
+        assertEquals(0, EnumPlayerPart.LEFT_FOOT.armorSlot);
+        assertEquals(0, EnumPlayerPart.RIGHT_FOOT.armorSlot);
+        assertEquals(1, EnumPlayerPart.LEFT_LEG.armorSlot);
+        assertEquals(1, EnumPlayerPart.RIGHT_LEG.armorSlot);
+        assertEquals(2, EnumPlayerPart.BODY.armorSlot);
+        assertEquals(2, EnumPlayerPart.LEFT_ARM.armorSlot);
+        assertEquals(2, EnumPlayerPart.RIGHT_ARM.armorSlot);
+        assertEquals(3, EnumPlayerPart.HEAD.armorSlot);
+
+        assertEquals(Collections.singletonList(EnumPlayerPart.HEAD), CommonUtils.SLOT_TO_PARTS.get(3));
+        assertTrue(
+            CommonUtils.SLOT_TO_PARTS.get(2)
+                .contains(EnumPlayerPart.BODY));
+        assertTrue(
+            CommonUtils.SLOT_TO_PARTS.get(2)
+                .contains(EnumPlayerPart.LEFT_ARM));
+        assertTrue(
+            CommonUtils.SLOT_TO_PARTS.get(2)
+                .contains(EnumPlayerPart.RIGHT_ARM));
+        assertTrue(
+            CommonUtils.SLOT_TO_PARTS.get(1)
+                .contains(EnumPlayerPart.LEFT_LEG));
+        assertTrue(
+            CommonUtils.SLOT_TO_PARTS.get(1)
+                .contains(EnumPlayerPart.RIGHT_LEG));
+        assertTrue(
+            CommonUtils.SLOT_TO_PARTS.get(0)
+                .contains(EnumPlayerPart.LEFT_FOOT));
+        assertTrue(
+            CommonUtils.SLOT_TO_PARTS.get(0)
+                .contains(EnumPlayerPart.RIGHT_FOOT));
+    }
+
+    // --- Bug #7: Vanilla armor durability must use (int) Math.max(1.0F, damage), NOT damage / 4 ---
+
+    @Test
+    public void testBug07_vanillaArmorDurabilityDamageMatches1112Formula() {
+        TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "Knight");
+        ItemStack chestplate = new ItemStack(Items.diamond_chestplate, 1, 0);
+        player.inventory.armorInventory[EnumPlayerPart.ARMOR_SLOT_CHESTPLATE] = chestplate;
+
+        // Diamond chestplate: damageReduceAmount = 8, mod = 2.5 -> 20.5 -> capped 20.0 -> 80% reduction
+        float remaining = ArmorUtils
+            .applyArmor(player, chestplate, new DamageSource("mob"), 8.0D, EnumPlayerPart.ARMOR_SLOT_CHESTPLATE);
+
+        assertEquals("Diamond chestplate should reduce 8.0 damage by 80% to 1.6", 1.6F, remaining, 0.001F);
+        assertEquals(
+            "Vanilla armor durability wear must be (int) Math.max(1.0F, damage) = 8 (NOT damage/4 = 2)",
+            8,
+            chestplate.getItemDamage());
+    }
+
+    @Test
+    public void testBug07_vanillaArmorMinimumOneDurabilityOnSmallDamage() {
+        TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "Scout");
+        ItemStack helmet = new ItemStack(Items.iron_helmet, 1, 0);
+        player.inventory.armorInventory[EnumPlayerPart.ARMOR_SLOT_HELMET] = helmet;
+
+        ArmorUtils.applyArmor(player, helmet, new DamageSource("mob"), 0.4D, EnumPlayerPart.ARMOR_SLOT_HELMET);
+        assertEquals("Minimum durability wear on hit must be 1", 1, helmet.getItemDamage());
+    }
+
+    // --- Bug #7b: ISpecialArmor null-safety & safe absorption ratio cap ---
+
+    @Test
+    public void testBug07_specialArmorNullPropertiesDoesNotThrowNpe() {
+        TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "ModdedArmorUser");
+        Item nullPropArmor = new NullPropertiesSpecialArmor();
+        ItemStack stack = new ItemStack(nullPropArmor, 1);
+        player.inventory.armorInventory[EnumPlayerPart.ARMOR_SLOT_HELMET] = stack;
+
+        float remaining = ArmorUtils
+            .applyArmor(player, stack, new DamageSource("mob"), 6.0D, EnumPlayerPart.ARMOR_SLOT_HELMET);
+        assertEquals("Null ISpecialArmor properties must fall back cleanly without NPE", 6.0F, remaining, 0.001F);
+    }
+
+    @Test
+    public void testBug07_specialArmorRatioIsSafelyCappedBelow100Percent() {
+        TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "SpecialHelmetUser");
+        // 16% vanilla AbsorbRatio on helmet (modifier 6.5 -> 1.04 unclamped) must NOT grant 100% invulnerability
+        Item strongHelmet = new FixedRatioSpecialArmor(0.16D);
+        ItemStack stack = new ItemStack(strongHelmet, 1);
+        player.inventory.armorInventory[EnumPlayerPart.ARMOR_SLOT_HELMET] = stack;
+
+        float remaining = ArmorUtils
+            .applyArmor(player, stack, new DamageSource("mob"), 10.0D, EnumPlayerPart.ARMOR_SLOT_HELMET);
+        assertTrue(
+            "ISpecialArmor scaled ratio must be capped safely below 100% (got remaining=" + remaining + ")",
+            remaining >= 2.0F - 0.001F);
+    }
+
+    // --- Null / unknown third-party DamageSource safety ---
+
+    @Test
+    public void testNullAndUnknownThirdPartyDamageSourcesNeverThrowNpe() {
+        assertSame(RandomDamageDistribution.NEAREST_KILL, FirstAidRegistryImpl.INSTANCE.getDamageDistribution(null));
+        assertSame(
+            RandomDamageDistribution.NEAREST_KILL,
+            FirstAidRegistryImpl.INSTANCE.getDamageDistribution(new DamageSource(null)));
+        assertSame(
+            RandomDamageDistribution.NEAREST_KILL,
+            FirstAidRegistryImpl.INSTANCE.getDamageDistribution(new DamageSource("lycanites.bleed")));
+        assertSame(
+            RandomDamageDistribution.NEAREST_KILL,
+            FirstAidRegistryImpl.INSTANCE.getDamageDistribution(new DamageSource("gas_suffocation")));
+
+        TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "CompatTester");
+        AbstractPlayerDamageModel model = PlayerDataManager.getDamageModel(player);
+        assertNotNull(model);
+        float startHp = model.getCurrentHealth();
+
+        EventHandler.INSTANCE.onLivingHurt(TestHarness.createHurtEvent(player, null, 2.0F));
+        EventHandler.INSTANCE
+            .onLivingHurt(TestHarness.createHurtEvent(player, new DamageSource("lycanites.bleed"), 2.0F));
+        EventHandler.INSTANCE
+            .onLivingHurt(TestHarness.createHurtEvent(player, new DamageSource("gas_suffocation"), 2.0F));
+
+        assertEquals(startHp - 6.0F, model.getCurrentHealth(), 0.001F);
+    }
+
+    // --- Bug #11: Projectile dispatch checks explicit FirstAidRegistryImpl binding BEFORE ProjectileHelper ---
+
+    @Test
+    public void testBug11_explicitProjectileBindingOverridesProjectileHelper() {
+        TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "ArcherTarget");
+        AbstractPlayerDamageModel model = PlayerDataManager.getDamageModel(player);
+        assertNotNull(model);
+
+        // Register explicit binding: "custom_foot_arrow" -> LEFT_FOOT
+        List<Pair<Integer, EnumPlayerPart[]>> footOnly = Collections
+            .singletonList(Pair.of(EnumPlayerPart.ARMOR_SLOT_BOOTS, new EnumPlayerPart[] { EnumPlayerPart.LEFT_FOOT }));
+        FirstAidRegistryImpl.INSTANCE.bindDamageSourceStandard("custom_foot_arrow", footOnly);
+
+        // Projectile positioned at HEAD height (1.6..1.9)
+        Entity arrowAtHead = TestHarness.createDummyProjectile(serverWorld, 1.6D, 1.9D);
+        DamageSource customArrow = new EntityDamageSourceIndirect("custom_foot_arrow", arrowAtHead, arrowAtHead)
+            .setProjectile();
+
+        EventHandler.INSTANCE.onLivingHurt(TestHarness.createHurtEvent(player, customArrow, 2.0F));
+
+        assertEquals(
+            "Explicit registry binding for projectile must take precedence over ProjectileHelper",
+            2.0F,
+            model.LEFT_FOOT.currentHealth,
+            0.001F);
+        assertEquals(
+            "HEAD must NOT be damaged when explicit binding routes projectile to LEFT_FOOT",
+            4.0F,
+            model.HEAD.currentHealth,
+            0.001F);
+    }
+
+    @Test
+    public void testBug11_unboundProjectileFallsBackToProjectileHelper() {
+        TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "FallbackArcherTarget");
+        AbstractPlayerDamageModel model = PlayerDataManager.getDamageModel(player);
+        assertNotNull(model);
+
+        // Unbound "arrow" hitting HEAD Y-band (1.6..1.9) should use ProjectileHelper -> HEAD
+        Entity arrowAtHead = TestHarness.createDummyProjectile(serverWorld, 1.6D, 1.9D);
+        DamageSource arrow = new EntityDamageSourceIndirect("arrow", arrowAtHead, arrowAtHead).setProjectile();
+
+        EventHandler.INSTANCE.onLivingHurt(TestHarness.createHurtEvent(player, arrow, 2.0F));
+
+        assertEquals(
+            "Unbound arrow at head height must hit HEAD via ProjectileHelper fallback",
+            2.0F,
+            model.HEAD.currentHealth,
+            0.001F);
+    }
+
+    // --- Bug #12: starve=[BODY], suffocate=ANY_NOKILL, keep EnviroMine mappings ---
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void testBug12_starveUsesBodyOnlyMatching1112() {
+        IDamageDistribution dist = FirstAidRegistryImpl.INSTANCE.getDamageDistribution(DamageSource.starve);
+        assertTrue("starve must use StandardDamageDistribution", dist instanceof StandardDamageDistribution);
+
+        List<Pair<Integer, EnumPlayerPart[]>> partList = (List<Pair<Integer, EnumPlayerPart[]>>) TestHarness
+            .getField(StandardDamageDistribution.class, dist, "partList");
+        assertEquals("starve priority table must contain ONLY [BODY] (size 1, matching 1.11.2)", 1, partList.size());
+        assertEquals(
+            Integer.valueOf(EnumPlayerPart.ARMOR_SLOT_CHESTPLATE),
+            partList.get(0)
+                .getLeft());
+        assertArrayEquals(
+            new EnumPlayerPart[] { EnumPlayerPart.BODY },
+            partList.get(0)
+                .getRight());
+    }
+
+    @Test
+    public void testBug12_enviroMineMappingsArePreserved() {
+        String[] enviroSources = new String[] { "dehydration", "thirst", "heatstroke", "hypothermia", "frostbite" };
+        for (String name : enviroSources) {
+            IDamageDistribution dist = FirstAidRegistryImpl.INSTANCE.getDamageDistribution(new DamageSource(name));
+            assertNotSame(
+                "EnviroMine source '" + name + "' must keep its explicit mapping",
+                RandomDamageDistribution.NEAREST_KILL,
+                dist);
+            assertTrue(
+                "EnviroMine source '" + name + "' must be bound to StandardDamageDistribution",
+                dist instanceof StandardDamageDistribution);
+        }
+    }
+
+    // --- Bug #10: Registry must NOT finalize in postInit; must finalize in FMLLoadCompleteEvent ---
+
+    @Test
+    public void testBug10_registryDoesNotFinalizeInPostInitAndHasLoadCompleteHandler() {
+        // 1. FirstAid mod class must declare an @Mod.EventHandler taking FMLLoadCompleteEvent
+        boolean hasLoadCompleteHandler = false;
+        for (Method m : FirstAid.class.getDeclaredMethods()) {
+            if (m.isAnnotationPresent(Mod.EventHandler.class)) {
+                Class<?>[] params = m.getParameterTypes();
+                if (params.length == 1 && params[0] == FMLLoadCompleteEvent.class) {
+                    hasLoadCompleteHandler = true;
+                    break;
+                }
+            }
+        }
+        assertTrue(
+            "FirstAid must declare an @Mod.EventHandler method accepting FMLLoadCompleteEvent",
+            hasLoadCompleteHandler);
+
+        // 2. Running CommonProxy.postInit must NOT lock out debuff registration for other mods' postInit
+        CommonProxy proxy = new CommonProxy();
+        proxy.postInit(null);
+
+        boolean registrationAllowedAfterPostInit = ((Boolean) TestHarness
+            .getField(FirstAidRegistryImpl.class, FirstAidRegistryImpl.INSTANCE, "registrationAllowed")).booleanValue();
+        assertTrue(
+            "Registry must remain open for third-party mod registration during/after postInit (finalize only in FMLLoadCompleteEvent)",
+            registrationAllowedAfterPostInit);
+
+        // Should succeed without throwing IllegalStateException
+        DebuffBuilderFactory.getInstance()
+            .newOnHitDebuffBuilder("poison")
+            .addBound(2.0F, 60)
+            .register(EnumDebuffSlot.HEAD);
+
+        // Finalizing explicitly locks further registration
+        FirstAidRegistryImpl.finish();
+        boolean registrationAllowedAfterFinish = ((Boolean) TestHarness
+            .getField(FirstAidRegistryImpl.class, FirstAidRegistryImpl.INSTANCE, "registrationAllowed")).booleanValue();
+        assertFalse("Registry must be locked after finalizeRegistries()", registrationAllowedAfterFinish);
+    }
+
+    private static class NullPropertiesSpecialArmor extends Item implements ISpecialArmor {
+
+        @Override
+        public ArmorProperties getProperties(EntityLivingBase player, ItemStack armor, DamageSource source,
+            double damage, int slot) {
+            return null;
+        }
+
+        @Override
+        public int getArmorDisplay(EntityPlayer player, ItemStack armor, int slot) {
+            return 0;
+        }
+
+        @Override
+        public void damageArmor(EntityLivingBase entity, ItemStack stack, DamageSource source, int damage, int slot) {}
+    }
+
+    private static class FixedRatioSpecialArmor extends Item implements ISpecialArmor {
+
+        private final double ratio;
+
+        private FixedRatioSpecialArmor(double ratio) {
+            this.ratio = ratio;
+        }
+
+        @Override
+        public ArmorProperties getProperties(EntityLivingBase player, ItemStack armor, DamageSource source,
+            double damage, int slot) {
+            return new ArmorProperties(0, ratio, Integer.MAX_VALUE);
+        }
+
+        @Override
+        public int getArmorDisplay(EntityPlayer player, ItemStack armor, int slot) {
+            return 3;
+        }
+
+        @Override
+        public void damageArmor(EntityLivingBase entity, ItemStack stack, DamageSource source, int damage, int slot) {}
+    }
+}

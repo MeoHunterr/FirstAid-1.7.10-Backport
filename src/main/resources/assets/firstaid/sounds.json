@@ -1,0 +1,8 @@
+{
+  "debuff.heartbeat": {
+    "category": "player",
+    "sounds": [
+      "firstaid:heartbeat"
+    ]
+  }
+}
