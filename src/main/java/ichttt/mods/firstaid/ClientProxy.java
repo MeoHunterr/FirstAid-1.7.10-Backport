@@ -124,7 +124,14 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void handleUpdatePart(EnumPlayerPart part, int maxHealth, float absorption, float currentHealth) {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-        if (player == null || part == null) {
+        if (player == null || part == null
+            || maxHealth <= 0
+            || Float.isNaN(absorption)
+            || Float.isInfinite(absorption)
+            || absorption < 0F
+            || Float.isNaN(currentHealth)
+            || Float.isInfinite(currentHealth)
+            || currentHealth < 0F) {
             return;
         }
         AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
@@ -134,7 +141,7 @@ public class ClientProxy extends CommonProxy {
         AbstractDamageablePart damageablePart = damageModel.getFromEnum(part);
         damageablePart.setMaxHealth(maxHealth);
         damageablePart.setAbsorption(absorption);
-        damageablePart.currentHealth = currentHealth;
+        damageablePart.currentHealth = Math.min(damageablePart.getMaxHealth(), currentHealth);
     }
 
     @Override

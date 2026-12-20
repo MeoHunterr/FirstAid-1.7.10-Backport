@@ -22,12 +22,13 @@ public class MessageClientRequest implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.type = Type.VALUES[buf.readByte()];
+        int id = buf.readByte();
+        this.type = (id >= 0 && id < Type.VALUES.length) ? Type.VALUES[id] : null;
     }
 
     @Override
     public void toBytes(ByteBuf buf) {
-        buf.writeByte(type.ordinal());
+        buf.writeByte(type != null ? type.ordinal() : -1);
     }
 
     public Type getType() {

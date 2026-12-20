@@ -1,6 +1,6 @@
 # FirstAid (1.7.10 Backport)
 
-> **Disclaimer:** This is an **unofficial backport** of [ichttt/FirstAid](https://github.com/ichttt/FirstAid) (the `1.11.2` branch) to **Minecraft Forge 1.7.10**.  
+> **Disclaimer:** This is an **unofficial backport** of [ichttt/FirstAid](https://github.com/ichttt/FirstAid) (the `1.11.2` branch, updated with `1.12.2` parity features) to **Minecraft Forge 1.7.10**.<br>
 > Please **do not** report bugs or issues from this backport to the original author `ichttt`.
 
 ---
@@ -26,10 +26,10 @@ This project uses RetroFuturaGradle and targets **Java 8 / Minecraft 1.7.10**.
 ./gradlew build
 
 # Build a clean release version
-VERSION=1.1.0 ./gradlew clean test build
+VERSION=1.1.1 ./gradlew clean test build
 ```
 
-The compiled mod JAR is output to `build/libs/` (e.g. `build/libs/firstaid-1.1.0.jar`).
+The compiled mod JAR is output to `build/libs/` (e.g. `build/libs/firstaid-1.1.1.jar`).
 
 ---
 

@@ -70,8 +70,10 @@ public class MessageUpdatePart implements IMessage {
             if (message.id < 1 || message.id > 8
                 || message.maxHealth <= 0
                 || Float.isNaN(message.currentHealth)
+                || Float.isInfinite(message.currentHealth)
                 || message.currentHealth < 0F
                 || Float.isNaN(message.absorption)
+                || Float.isInfinite(message.absorption)
                 || message.absorption < 0F) {
                 FirstAid.LOG.warn("Ignoring invalid MessageUpdatePart packet (id={})", message.id);
                 return null;

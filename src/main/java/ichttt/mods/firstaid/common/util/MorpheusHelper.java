@@ -2,6 +2,7 @@ package ichttt.mods.firstaid.common.util;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Map;
@@ -51,12 +52,34 @@ public class MorpheusHelper {
                     public Object invoke(Object proxyObj, Method method, Object[] args) throws Throwable {
                         if ("startNewDay".equals(method.getName())) {
                             if (oldHandler != null) {
-                                method.invoke(oldHandler);
+                                try {
+                                    method.invoke(oldHandler, args);
+                                } catch (InvocationTargetException e) {
+                                    throw e.getTargetException() != null ? e.getTargetException() : e;
+                                }
                             }
                             handleMorpheusNewDay(sleepStatusField, percField);
                             return null;
                         }
-                        return method.invoke(this, args);
+                        if (method.getDeclaringClass() == Object.class) {
+                            if ("equals".equals(method.getName())) {
+                                return Boolean.valueOf(proxyObj == (args != null && args.length > 0 ? args[0] : null));
+                            }
+                            if ("hashCode".equals(method.getName())) {
+                                return Integer.valueOf(System.identityHashCode(proxyObj));
+                            }
+                            if ("toString".equals(method.getName())) {
+                                return "FirstAidMorpheusHandlerProxy";
+                            }
+                        }
+                        if (oldHandler != null) {
+                            try {
+                                return method.invoke(oldHandler, args);
+                            } catch (InvocationTargetException e) {
+                                throw e.getTargetException() != null ? e.getTargetException() : e;
+                            }
+                        }
+                        return defaultValueFor(method.getReturnType());
                     }
                 });
 
@@ -113,5 +136,36 @@ public class MorpheusHelper {
         } catch (Throwable t) {
             FirstAid.LOG.warn("Error running Morpheus sleepHeal hook: {}", t.getMessage());
         }
+    }
+
+    private static Object defaultValueFor(Class<?> returnType) {
+        if (returnType == null || !returnType.isPrimitive() || returnType == void.class) {
+            return null;
+        }
+        if (returnType == boolean.class) {
+            return Boolean.FALSE;
+        }
+        if (returnType == byte.class) {
+            return Byte.valueOf((byte) 0);
+        }
+        if (returnType == short.class) {
+            return Short.valueOf((short) 0);
+        }
+        if (returnType == int.class) {
+            return Integer.valueOf(0);
+        }
+        if (returnType == long.class) {
+            return Long.valueOf(0L);
+        }
+        if (returnType == float.class) {
+            return Float.valueOf(0F);
+        }
+        if (returnType == double.class) {
+            return Double.valueOf(0D);
+        }
+        if (returnType == char.class) {
+            return Character.valueOf('\0');
+        }
+        return null;
     }
 }

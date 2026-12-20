@@ -9,7 +9,7 @@
     "url": "https://minecraft.curseforge.com/projects/first-aid",
     "updateUrl": "",
     "authorList": ["TechnikforLife", "ichttt", "meohunterr"],
-    "credits": "Original 1.11.2 mod by ichttt and TechnikforLife; backported to Minecraft 1.7.10 by meohunterr.",
+    "credits": "Original 1.11.2 mod by ichttt and TechnikforLife; 1.12.2 parity upgrade and Minecraft 1.7.10 backport by meohunterr.",
     "logoFile": "assets/firstaid/logo.png",
     "screenshots": [],
     "parent": "",

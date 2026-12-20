@@ -28,12 +28,13 @@ public class MessageApplyHealingItem implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.part = EnumPlayerPart.fromID(buf.readByte());
+        int id = buf.readByte();
+        this.part = (id >= 1 && id <= 8) ? EnumPlayerPart.fromID(id) : null;
     }
 
     @Override
     public void toBytes(ByteBuf buf) {
-        buf.writeByte(this.part.id);
+        buf.writeByte(this.part != null ? this.part.id : -1);
     }
 
     public static class Handler implements IMessageHandler<MessageApplyHealingItem, IMessage> {

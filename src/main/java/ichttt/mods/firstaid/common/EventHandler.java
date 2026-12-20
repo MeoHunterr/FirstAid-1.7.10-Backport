@@ -25,6 +25,7 @@ import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerChangedDimensionEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedInEvent;
+import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerLoggedOutEvent;
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import ichttt.mods.firstaid.FirstAid;
@@ -281,6 +282,20 @@ public class EventHandler {
                 .debug("Sending FirstAid configuration and damage model to {}", playerMP.getCommandSenderName());
             FirstAid.NETWORKING.sendTo(MessageConfiguration.createFromActiveConfig(damageModel), playerMP);
         }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerLoggedOutEvent event) {
+        if (event.player != null) {
+            String name = event.player.getCommandSenderName();
+            if (name != null) {
+                pendingDeathRespawns.remove(name);
+            }
+        }
+    }
+
+    public void clearPendingDeathRespawns() {
+        pendingDeathRespawns.clear();
     }
 
     @SubscribeEvent

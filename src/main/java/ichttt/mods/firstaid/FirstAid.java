@@ -18,6 +18,7 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import ichttt.mods.firstaid.common.EventHandler;
 import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 import ichttt.mods.firstaid.common.items.FirstAidItems;
@@ -102,6 +103,7 @@ public class FirstAid {
     public void serverStopped(FMLServerStoppedEvent event) {
         LOG.debug("Cleaning up server player state");
         PlayerDataManager.tutorialDone.clear();
+        EventHandler.INSTANCE.clearPendingDeathRespawns();
         isSynced = false;
     }
 }
