@@ -14,7 +14,13 @@ import com.google.common.collect.ImmutableMap;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
+import ichttt.mods.firstaid.FirstAid;
+import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
+import ichttt.mods.firstaid.common.DataWatcherWrapper;
+import ichttt.mods.firstaid.common.FirstAidConfig;
+import ichttt.mods.firstaid.common.damagesystem.distribution.HealthDistribution;
+import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 
 public class CommonUtils {
 
@@ -33,8 +39,44 @@ public class CommonUtils {
         .put(EnumPlayerPart.ARMOR_SLOT_BOOTS, Arrays.asList(EnumPlayerPart.LEFT_FOOT, EnumPlayerPart.RIGHT_FOOT))
         .build();
 
+    @Nonnull
+    public static EnumPlayerPart[] getPartArrayForSlot(int slot) {
+        List<EnumPlayerPart> parts = SLOT_TO_PARTS.get(Integer.valueOf(slot));
+        if (parts == null) {
+            throw new IllegalArgumentException("Invalid armor slot " + slot);
+        }
+        return parts.toArray(new EnumPlayerPart[parts.size()]);
+    }
+
     public static void killPlayer(@Nonnull EntityPlayer player, @Nullable DamageSource source) {
-        player.setHealth(0F);
+        if (player.worldObj != null && player.worldObj.isRemote) {
+            FirstAid.LOG.warn("CommonUtils.killPlayer called on client side for {}", player.getCommandSenderName());
+        }
+        DataWatcherWrapper wrapper = DataWatcherWrapper.getWrapper(player);
+        if (wrapper != null) {
+            wrapper.setHealthDirect(0F);
+        } else {
+            player.setHealth(0F);
+        }
+    }
+
+    public static void healPlayerByPercentage(double percentage, @Nonnull AbstractPlayerDamageModel damageModel,
+        @Nonnull EntityPlayer player) {
+        if (percentage <= 0.0D) {
+            return;
+        }
+        int healValue = (int) Math.round(damageModel.getCurrentMaxHealth() * percentage);
+        if (healValue > 0) {
+            HealthDistribution.manageHealth(healValue, damageModel, player, true, false);
+        }
+    }
+
+    public static void healAllPartsByPercentage(double percentage, @Nonnull AbstractPlayerDamageModel damageModel,
+        @Nonnull EntityPlayer player) {
+        if (percentage <= 0.0D) {
+            return;
+        }
+        healPlayerByPercentage(percentage, damageModel, player);
     }
 
     public static boolean isValidArmorSlot(int slot) {
@@ -51,5 +93,17 @@ public class CommonUtils {
         ModContainer activeModContainer = Loader.instance()
             .activeModContainer();
         return activeModContainer == null ? "UNKNOWN-NULL" : activeModContainer.getModId();
+    }
+
+    public static void debugLogStacktrace(String name) {
+        if (!FirstAidConfig.debug) {
+            return;
+        }
+        FirstAid.LOG.info("------- debug trace: {} -------", name, new Exception(name));
+    }
+
+    @Nullable
+    public static AbstractPlayerDamageModel getDamageModel(@Nullable EntityPlayer player) {
+        return PlayerDataManager.getDamageModel(player);
     }
 }

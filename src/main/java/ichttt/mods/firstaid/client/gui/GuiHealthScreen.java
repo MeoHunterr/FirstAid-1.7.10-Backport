@@ -2,6 +2,7 @@ package ichttt.mods.firstaid.client.gui;
 
 import java.text.DecimalFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -17,6 +18,7 @@ import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.StringUtils;
 
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -28,9 +30,10 @@ import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
 import ichttt.mods.firstaid.client.HUDHandler;
 import ichttt.mods.firstaid.client.util.EventCalendar;
 import ichttt.mods.firstaid.client.util.HealthRenderUtils;
+import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.apiimpl.FirstAidRegistryImpl;
 import ichttt.mods.firstaid.common.network.MessageApplyHealingItem;
-import ichttt.mods.firstaid.common.network.MessageClientUpdate;
+import ichttt.mods.firstaid.common.network.MessageClientRequest;
 
 @SideOnly(Side.CLIENT)
 public class GuiHealthScreen extends GuiScreen {
@@ -56,19 +59,25 @@ public class GuiHealthScreen extends GuiScreen {
     private GuiButton rightFoot;
 
     private final AbstractPlayerDamageModel damageModel;
-    private final List<GuiHoldButton> holdButtons = new ArrayList<>();
-    private final float bedScaleFactor = EventCalendar.isGuiFun() ? 2.0F : 1.25F;
+    private final List<GuiHoldButton> holdButtons = new ArrayList<GuiHoldButton>();
+    private final float bedScaleFactor = EventCalendar.isGuiFun() ? 1.5F : 1.25F;
     private final boolean applyMode;
     private final boolean disableButtons;
+    private final boolean tutorialPreview;
 
     public GuiHealthScreen(AbstractPlayerDamageModel damageModel) {
-        this(damageModel, false);
+        this(damageModel, false, false);
     }
 
     public GuiHealthScreen(AbstractPlayerDamageModel damageModel, boolean applyMode) {
+        this(damageModel, applyMode, false);
+    }
+
+    public GuiHealthScreen(AbstractPlayerDamageModel damageModel, boolean applyMode, boolean tutorialPreview) {
         this.damageModel = damageModel;
         this.applyMode = applyMode;
         this.disableButtons = !applyMode;
+        this.tutorialPreview = tutorialPreview;
     }
 
     @SuppressWarnings("unchecked")
@@ -138,27 +147,31 @@ public class GuiHealthScreen extends GuiScreen {
             rightFoot.enabled = false;
         }
 
-        GuiButton buttonCancel = new GuiButton(9, this.width / 2 - 100, this.height - 50, I18n.format("gui.cancel"));
+        GuiButton buttonCancel = new GuiButton(
+            9,
+            this.width / 2 - 100,
+            this.height - 50,
+            I18n.format(disableButtons ? "gui.done" : "gui.cancel"));
         this.buttonList.add(buttonCancel);
 
-        if (this.mc.gameSettings.showDebugInfo) {
+        if (this.mc.gameSettings.showDebugInfo && !this.tutorialPreview) {
             GuiButton refresh = new GuiButton(10, this.guiLeft + 218, this.guiTop + 115, 36, 20, "resync");
             this.buttonList.add(refresh);
         }
 
         holdButtons.clear();
-        int maxLen = Math.max(1, HUDHandler.getMaxLength());
+        int maxLen = Math.max(1, HUDHandler.INSTANCE.getMaxLength());
         ItemStack heldStack = this.mc.thePlayer != null ? this.mc.thePlayer.getCurrentEquippedItem() : null;
         Integer holdTime = null;
         if (applyMode && heldStack != null && heldStack.getItem() != null) {
-            holdTime = FirstAidRegistryImpl.INSTANCE.getPartHealingTime(heldStack.getItem());
+            holdTime = FirstAidRegistryImpl.INSTANCE.getPartHealingTime(heldStack);
         }
         int effectiveHoldTime = holdTime != null ? holdTime.intValue() : Integer.MAX_VALUE;
 
         for (Object obj : this.buttonList) {
             if (obj instanceof GuiHoldButton) {
                 GuiHoldButton holdButton = (GuiHoldButton) obj;
-                holdButton.setup(effectiveHoldTime, (float) holdButton.width / (maxLen * 5.0F));
+                holdButton.setup(effectiveHoldTime, (float) holdButton.width / (float) maxLen);
                 holdButtons.add(holdButton);
             }
         }
@@ -195,11 +208,15 @@ public class GuiHealthScreen extends GuiScreen {
                 (float) entityLookX,
                 (float) entityLookY,
                 this.mc.thePlayer);
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
         super.drawScreen(mouseX, mouseY, partialTicks);
 
-        int morphineTicks = damageModel.getMorphineTicks();
+        int morphineTicks = this.tutorialPreview ? damageModel.getMorphineTicks()
+            : damageModel.getMorphineTicks(this.mc.thePlayer);
         if (morphineTicks > 0) {
             drawCenteredString(
                 this.fontRendererObj,
@@ -219,57 +236,73 @@ public class GuiHealthScreen extends GuiScreen {
 
         this.mc.getTextureManager()
             .bindTexture(Gui.icons);
-        boolean playerDead = damageModel.isDead(this.mc.thePlayer);
         GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        if (!damageModel.isTemp) {
-            drawHealth(damageModel.HEAD, false, 14, playerDead);
-            drawHealth(damageModel.LEFT_ARM, false, 39, playerDead);
-            drawHealth(damageModel.LEFT_LEG, false, 64, playerDead);
-            drawHealth(damageModel.LEFT_FOOT, false, 89, playerDead);
-            drawHealth(damageModel.BODY, true, 14, playerDead);
-            drawHealth(damageModel.RIGHT_ARM, true, 39, playerDead);
-            drawHealth(damageModel.RIGHT_LEG, true, 64, playerDead);
-            drawHealth(damageModel.RIGHT_FOOT, true, 89, playerDead);
+        if (this.tutorialPreview || (FirstAid.isSynced && !damageModel.isTemp)) {
+            GL11.glPushMatrix();
+            try {
+                drawHealth(damageModel.HEAD, false, 14);
+                drawHealth(damageModel.LEFT_ARM, false, 39);
+                drawHealth(damageModel.LEFT_LEG, false, 64);
+                drawHealth(damageModel.LEFT_FOOT, false, 89);
+                drawHealth(damageModel.BODY, true, 14);
+                drawHealth(damageModel.RIGHT_ARM, true, 39);
+                drawHealth(damageModel.RIGHT_LEG, true, 64);
+                drawHealth(damageModel.RIGHT_FOOT, true, 89);
+            } finally {
+                GL11.glPopMatrix();
+            }
         }
 
         GL11.glPushMatrix();
-        tooltipButton(head, damageModel.HEAD, mouseX, mouseY);
-        tooltipButton(leftArm, damageModel.LEFT_ARM, mouseX, mouseY);
-        tooltipButton(leftLeg, damageModel.LEFT_LEG, mouseX, mouseY);
-        tooltipButton(leftFoot, damageModel.LEFT_FOOT, mouseX, mouseY);
-        tooltipButton(body, damageModel.BODY, mouseX, mouseY);
-        tooltipButton(rightArm, damageModel.RIGHT_ARM, mouseX, mouseY);
-        tooltipButton(rightLeg, damageModel.RIGHT_LEG, mouseX, mouseY);
-        tooltipButton(rightFoot, damageModel.RIGHT_FOOT, mouseX, mouseY);
-        GL11.glPopMatrix();
+        try {
+            tooltipButton(head, damageModel.HEAD, mouseX, mouseY);
+            tooltipButton(leftArm, damageModel.LEFT_ARM, mouseX, mouseY);
+            tooltipButton(leftLeg, damageModel.LEFT_LEG, mouseX, mouseY);
+            tooltipButton(leftFoot, damageModel.LEFT_FOOT, mouseX, mouseY);
+            tooltipButton(body, damageModel.BODY, mouseX, mouseY);
+            tooltipButton(rightArm, damageModel.RIGHT_ARM, mouseX, mouseY);
+            tooltipButton(rightLeg, damageModel.RIGHT_LEG, mouseX, mouseY);
+            tooltipButton(rightFoot, damageModel.RIGHT_FOOT, mouseX, mouseY);
+        } finally {
+            GL11.glPopMatrix();
+        }
 
-        float sleepHealing = FirstAid.activeHealingConfig != null ? FirstAid.activeHealingConfig.sleepHealing : 0F;
+        double sleepHealing = FirstAid.activeHealingConfig != null ? FirstAid.activeHealingConfig.sleepHealPercentage
+            : FirstAidConfig.externalHealing.sleepHealPercentage;
         int renderBedX = Math.round(guiLeft / bedScaleFactor) + 2;
         int renderBedY = Math.round((guiTop + Y_SIZE) / bedScaleFactor) - 18;
         int bedX = (int) (renderBedX * bedScaleFactor);
         int bedY = (int) (renderBedY * bedScaleFactor);
 
         GL11.glPushMatrix();
-        if (sleepHealing > 0F) {
-            RenderHelper.enableGUIStandardItemLighting();
+        try {
+            if (sleepHealing > 0.0D) {
+                RenderHelper.enableGUIStandardItemLighting();
+            }
+            GL11.glScalef(bedScaleFactor, bedScaleFactor, bedScaleFactor);
+            itemRender.renderItemAndEffectIntoGUI(
+                this.fontRendererObj,
+                this.mc.getTextureManager(),
+                BED_ITEMSTACK,
+                renderBedX,
+                renderBedY);
+        } finally {
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glPopMatrix();
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
-        GL11.glScalef(bedScaleFactor, bedScaleFactor, bedScaleFactor);
-        itemRender.renderItemAndEffectIntoGUI(
-            this.fontRendererObj,
-            this.mc.getTextureManager(),
-            BED_ITEMSTACK,
-            renderBedX,
-            renderBedY);
-        RenderHelper.disableStandardItemLighting();
-        GL11.glPopMatrix();
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
 
         if (mouseX >= bedX && mouseY >= bedY
             && mouseX < bedX + (16 * bedScaleFactor)
             && mouseY < bedY + (16 * bedScaleFactor)) {
-            String text = sleepHealing == 0F ? I18n.format("gui.no_sleep_heal")
-                : I18n.format("gui.sleep_heal_amount", FORMAT.format(sleepHealing / 2.0F));
+            String text = sleepHealing <= 0.0D ? I18n.format("gui.no_sleep_heal")
+                : I18n.format("gui.sleep_heal_amount", FORMAT.format(sleepHealing * 100.0D));
             drawHoveringText(Collections.singletonList(text), mouseX, mouseY, this.fontRendererObj);
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
 
         holdButtonMouseCallback(mouseX, mouseY, true);
@@ -279,21 +312,42 @@ public class GuiHealthScreen extends GuiScreen {
     private void tooltipButton(GuiButton button, AbstractDamageablePart part, int mouseX, int mouseY) {
         boolean enabled = part.activeHealer == null;
         if (!enabled && button.func_146115_a() && part.activeHealer.stack != null) {
-            String tooltip = I18n.format("gui.active_item") + ": "
-                + I18n.format(part.activeHealer.stack.getUnlocalizedName() + ".name");
-            drawHoveringText(Collections.singletonList(tooltip), mouseX, mouseY, this.fontRendererObj);
+            int secondsToNext = Math
+                .max(0, Math.round((part.activeHealer.ticksPerHeal - part.activeHealer.getTicksPassed()) / 20.0F));
+            List<String> lines = Arrays.asList(
+                I18n.format("gui.active_item") + ": "
+                    + I18n.format(part.activeHealer.stack.getUnlocalizedName() + ".name"),
+                I18n.format("gui.next_heal", Integer.valueOf(secondsToNext)));
+            drawHoveringText(lines, mouseX, mouseY, this.fontRendererObj);
+            RenderHelper.disableStandardItemLighting();
+            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
         if (!disableButtons) {
             button.enabled = enabled;
         }
     }
 
-    public void drawHealth(AbstractDamageablePart damageablePart, boolean right, int yOffset, boolean playerDead) {
-        int heartsWidth = HealthRenderUtils.getMaxHearts(damageablePart.getMaxHealth()) * 9
-            + HealthRenderUtils.getMaxHearts(damageablePart.getAbsorption()) * 9
-            + 2;
-        int xTranslation = guiLeft + (right ? 200 - Math.min(38, heartsWidth) : 57);
-        HealthRenderUtils.drawHealth(damageablePart, xTranslation, guiTop + yOffset, this, true, playerDead);
+    public void drawHealth(AbstractDamageablePart damageablePart, boolean right, int yOffset) {
+        GL11.glPushMatrix();
+        try {
+            int xTranslation = guiLeft + (right ? getRightOffset(damageablePart) : 57);
+            HealthRenderUtils.drawHealth(damageablePart, xTranslation, guiTop + yOffset, this, true);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private static int getRightOffset(AbstractDamageablePart damageablePart) {
+        if (HealthRenderUtils.drawAsString(damageablePart, true)) {
+            return 200 - 40;
+        }
+        return 200 - Math.min(
+            40,
+            HealthRenderUtils.getMaxHearts(damageablePart.getMaxHealth()) * 9
+                + HealthRenderUtils.getMaxHearts(damageablePart.getAbsorption()) * 9
+                + 2);
     }
 
     @Override
@@ -318,7 +372,7 @@ public class GuiHealthScreen extends GuiScreen {
                 }
             }
         } else if (button.id == 10) {
-            FirstAid.NETWORKING.sendToServer(new MessageClientUpdate(MessageClientUpdate.Type.REQUEST_REFRESH));
+            FirstAid.NETWORKING.sendToServer(new MessageClientRequest(MessageClientRequest.Type.REQUEST_REFRESH));
             FirstAid.LOG.info("Requesting health resync from server");
             if (this.mc.thePlayer != null) {
                 this.mc.thePlayer.addChatMessage(new ChatComponentText("Re-downloading health data from server..."));
@@ -373,5 +427,10 @@ public class GuiHealthScreen extends GuiScreen {
         INSTANCE = null;
         isOpen = false;
         super.onGuiClosed();
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<GuiButton> getButtons() {
+        return this.buttonList;
     }
 }

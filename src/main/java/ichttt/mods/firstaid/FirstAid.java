@@ -2,6 +2,7 @@ package ichttt.mods.firstaid;
 
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
+import net.minecraft.potion.Potion;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -21,7 +22,12 @@ import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 import ichttt.mods.firstaid.common.items.FirstAidItems;
 
-@Mod(modid = FirstAid.MODID, version = Tags.VERSION, name = FirstAid.NAME, acceptedMinecraftVersions = "[1.7.10]")
+@Mod(
+    modid = FirstAid.MODID,
+    version = Tags.VERSION,
+    name = FirstAid.NAME,
+    acceptedMinecraftVersions = "[1.7.10]",
+    guiFactory = "ichttt.mods.firstaid.client.config.GuiFactory")
 public class FirstAid {
 
     public static final String MODID = "firstaid";
@@ -30,20 +36,33 @@ public class FirstAid {
 
     public static SimpleNetworkWrapper NETWORKING;
     public static CreativeTabs creativeTab;
+    public static Potion MORPHINE;
 
     public static FirstAidConfig.DamageSystem activeDamageConfig;
+    public static FirstAidConfig.InternalHealing activeInternalHealingConfig;
     public static FirstAidConfig.ExternalHealing activeHealingConfig;
+    public static FirstAidConfig.LocationalArmor activeLocationalArmorConfig;
+    public static FirstAidConfig.EnchantmentHandling activeEnchantmentConfig;
     public static boolean scaleMaxHealth;
     public static boolean capMaxHealth;
+    public static FirstAidConfig.VanillaHealthCalculationMode vanillaHealthCalculation = FirstAidConfig.VanillaHealthCalculationMode.AVERAGE_ALL;
+    public static boolean useFriendlyRandomDistribution;
+    public static boolean isSynced = false;
 
     @SidedProxy(clientSide = "ichttt.mods.firstaid.ClientProxy", serverSide = "ichttt.mods.firstaid.CommonProxy")
     public static CommonProxy proxy;
 
     public static void initServerConfig() {
         activeDamageConfig = FirstAidConfig.damageSystem;
+        activeInternalHealingConfig = FirstAidConfig.internalHealing;
         activeHealingConfig = FirstAidConfig.externalHealing;
+        activeLocationalArmorConfig = FirstAidConfig.locationalArmor;
+        activeEnchantmentConfig = FirstAidConfig.enchantmentHandling;
         scaleMaxHealth = FirstAidConfig.scaleMaxHealth;
         capMaxHealth = FirstAidConfig.capMaxHealth;
+        vanillaHealthCalculation = FirstAidConfig.vanillaHealthCalculation;
+        useFriendlyRandomDistribution = FirstAidConfig.useFriendlyRandomDistribution;
+        isSynced = false;
     }
 
     @Mod.EventHandler
@@ -83,5 +102,6 @@ public class FirstAid {
     public void serverStopped(FMLServerStoppedEvent event) {
         LOG.debug("Cleaning up server player state");
         PlayerDataManager.tutorialDone.clear();
+        isSynced = false;
     }
 }

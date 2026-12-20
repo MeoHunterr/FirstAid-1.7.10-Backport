@@ -19,7 +19,6 @@ import ichttt.mods.firstaid.FirstAid;
 import ichttt.mods.firstaid.api.damagesystem.AbstractDamageablePart;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
 import ichttt.mods.firstaid.client.gui.FlashStateManager;
-import ichttt.mods.firstaid.common.FirstAidConfig;
 
 @SideOnly(Side.CLIENT)
 public class HealthRenderUtils {
@@ -30,8 +29,10 @@ public class HealthRenderUtils {
     public static final DecimalFormat TEXT_FORMAT = new DecimalFormat("0.0");
 
     private static final Random RAND = new Random();
-    private static final Map<EnumPlayerPart, Integer> PREV_HEALTH = new EnumMap<>(EnumPlayerPart.class);
-    private static final Map<EnumPlayerPart, FlashStateManager> FLASH_STATES = new EnumMap<>(EnumPlayerPart.class);
+    private static final Map<EnumPlayerPart, Integer> PREV_HEALTH = new EnumMap<EnumPlayerPart, Integer>(
+        EnumPlayerPart.class);
+    private static final Map<EnumPlayerPart, FlashStateManager> FLASH_STATES = new EnumMap<EnumPlayerPart, FlashStateManager>(
+        EnumPlayerPart.class);
 
     static {
         for (EnumPlayerPart part : EnumPlayerPart.VALUES) {
@@ -54,7 +55,8 @@ public class HealthRenderUtils {
         if (absorption > 0F) {
             String line2 = "+ " + TEXT_FORMAT.format(absorption);
             if (allowSecondLine) {
-                mc.fontRenderer.drawStringWithShadow(line2, xTranslation + 5, yTranslation + 10, 0xFFFF55);
+                mc.fontRenderer.drawStringWithShadow(line2, xTranslation, yTranslation + 5, 0xFFFFFF);
+                yTranslation -= 5;
             } else {
                 text += " " + line2;
             }
@@ -62,30 +64,51 @@ public class HealthRenderUtils {
         mc.fontRenderer.drawStringWithShadow(text, xTranslation, yTranslation, 0xFFFFFF);
     }
 
-    public static void drawHealth(AbstractDamageablePart damageablePart, int xTranslation, int yTranslation, Gui gui,
-        boolean allowSecondLine, boolean playerDead) {
+    private static void updatePrev(EnumPlayerPart part, int current, boolean playerDead) {
+        if (!playerDead) {
+            PREV_HEALTH.put(part, Integer.valueOf(current));
+        } else {
+            PREV_HEALTH.clear();
+        }
+    }
+
+    public static boolean healthChanged(AbstractDamageablePart damageablePart, boolean playerDead) {
+        int current = (int) Math.ceil(damageablePart.currentHealth);
+        FlashStateManager activeFlashState = Objects.requireNonNull(FLASH_STATES.get(damageablePart.part));
+        Integer prev = PREV_HEALTH.get(damageablePart.part);
+        if (prev != null) {
+            updatePrev(damageablePart.part, current, playerDead);
+            if (prev.intValue() != current) {
+                activeFlashState.setActive(Minecraft.getSystemTime());
+                return true;
+            }
+            return false;
+        }
+        activeFlashState.setActive(Minecraft.getSystemTime());
+        updatePrev(damageablePart.part, current, playerDead);
+        return true;
+    }
+
+    public static boolean drawAsString(AbstractDamageablePart damageablePart, boolean allowSecondLine) {
         int maxHealth = getMaxHearts(damageablePart.getMaxHealth());
         int maxExtraHealth = getMaxHearts(damageablePart.getAbsorption());
-        if ((maxHealth + maxExtraHealth > 8 && allowSecondLine)
-            || (maxHealth + maxExtraHealth > FirstAidConfig.overlay.heartThreshold)) {
+        return (maxHealth + maxExtraHealth > 8 && allowSecondLine) || ((maxHealth + maxExtraHealth) > 12);
+    }
+
+    public static void drawHealth(AbstractDamageablePart damageablePart, int xTranslation, int yTranslation, Gui gui,
+        boolean allowSecondLine) {
+        int maxHealth = getMaxHearts(damageablePart.getMaxHealth());
+        int maxExtraHealth = getMaxHearts(damageablePart.getAbsorption());
+        int current = (int) Math.ceil(damageablePart.currentHealth);
+        FlashStateManager activeFlashState = Objects.requireNonNull(FLASH_STATES.get(damageablePart.part));
+
+        if (drawAsString(damageablePart, allowSecondLine)) {
             drawHealthString(damageablePart, xTranslation, yTranslation, allowSecondLine);
             return;
         }
 
         int yTexture = damageablePart.canCauseDeath ? 45 : 0;
-        int current = (int) Math.ceil(damageablePart.currentHealth);
         int absorption = (int) Math.ceil(damageablePart.getAbsorption());
-
-        FlashStateManager activeFlashState = Objects.requireNonNull(FLASH_STATES.get(damageablePart.part));
-        Integer prev = PREV_HEALTH.get(damageablePart.part);
-        if (prev != null && prev.intValue() != current) {
-            activeFlashState.setActive(Minecraft.getSystemTime());
-        }
-        if (!playerDead) {
-            PREV_HEALTH.put(damageablePart.part, current);
-        } else {
-            PREV_HEALTH.clear();
-        }
         boolean highlight = activeFlashState.update(Minecraft.getSystemTime());
 
         Minecraft mc = Minecraft.getMinecraft();
@@ -100,40 +123,43 @@ public class HealthRenderUtils {
         mc.getTextureManager()
             .bindTexture(Gui.icons);
         GL11.glPushMatrix();
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
-        GL11.glTranslatef(xTranslation, yTranslation, 0.0F);
+        try {
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glTranslatef(xTranslation, yTranslation, 0.0F);
 
-        boolean drawSecondLine = allowSecondLine && (maxHealth + maxExtraHealth) > 4;
-        if (drawSecondLine) {
-            int maxHealth2 = 0;
-            if (maxHealth > 4) {
-                maxHealth2 = maxHealth - 4;
-                maxHealth = 4;
+            boolean drawSecondLine = allowSecondLine && (maxHealth + maxExtraHealth) > 4;
+            if (drawSecondLine) {
+                int maxHealth2 = 0;
+                if (maxHealth > 4) {
+                    maxHealth2 = maxHealth - 4;
+                    maxHealth = 4;
+                }
+
+                int maxExtraHealth2 = Math.max(0, maxExtraHealth - (4 - maxHealth));
+                maxExtraHealth -= maxExtraHealth2;
+
+                int current2 = 0;
+                if (current > 8) {
+                    current2 = current - 8;
+                    current = 8;
+                }
+
+                int absorption2 = Math.max(0, absorption - maxExtraHealth * 2);
+                absorption -= absorption2;
+
+                GL11.glTranslatef(0.0F, 5.0F, 0.0F);
+                GL11.glPushMatrix();
+                renderLine(regen, low, yTexture, maxHealth2, maxExtraHealth2, current2, absorption2, gui, highlight);
+                regen -= (maxHealth2 + maxExtraHealth);
+                GL11.glPopMatrix();
+                GL11.glTranslatef(0.0F, -10.0F, 0.0F);
             }
 
-            int maxExtraHealth2 = Math.max(0, maxExtraHealth - (4 - maxHealth));
-            maxExtraHealth -= maxExtraHealth2;
-
-            int current2 = 0;
-            if (current > 8) {
-                current2 = current - 8;
-                current = 8;
-            }
-
-            int absorption2 = Math.max(0, absorption - maxExtraHealth * 2);
-            absorption -= absorption2;
-
-            GL11.glTranslatef(0.0F, 5.0F, 0.0F);
-            GL11.glPushMatrix();
-            renderLine(regen, low, yTexture, maxHealth2, maxExtraHealth2, current2, absorption2, gui, highlight);
-            regen -= (maxHealth2 + maxExtraHealth);
+            renderLine(regen, low, yTexture, maxHealth, maxExtraHealth, current, absorption, gui, highlight);
+        } finally {
             GL11.glPopMatrix();
-            GL11.glTranslatef(0.0F, -10.0F, 0.0F);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
-
-        renderLine(regen, low, yTexture, maxHealth, maxExtraHealth, current, absorption, gui, highlight);
-        GL11.glPopMatrix();
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     private static void renderLine(int regen, boolean low, int yTexture, int maxHealth, int maxExtraHearts, int current,
@@ -157,6 +183,7 @@ public class HealthRenderUtils {
         GL11.glPopMatrix();
 
         GL11.glPushMatrix();
+        GL11.glTranslatef(0.0F, 0.0F, 1.0F);
         renderCurrentHealth(regen, shakeOffsets, current, yTexture, gui);
         if (absorption > 0) {
             int offset = maxHealth * 9 + (maxHealth == 0 ? 0 : 2);

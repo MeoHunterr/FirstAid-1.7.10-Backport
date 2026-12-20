@@ -2,6 +2,7 @@ package ichttt.mods.firstaid.api;
 
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -32,18 +33,28 @@ public abstract class FirstAidRegistry {
         return instance;
     }
 
+    @Deprecated
     public abstract void bindDamageSourceStandard(@Nonnull String damageType,
         @Nonnull List<Pair<Integer, EnumPlayerPart[]>> priorityTable);
 
+    @Deprecated
     public abstract void bindDamageSourceRandom(@Nonnull String damageType, boolean nearestFirst, boolean tryNoKill);
 
+    @Deprecated
     public abstract void bindDamageSourceCustom(@Nonnull String damageType,
         @Nonnull IDamageDistribution distributionTable);
 
     public abstract void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull IDebuffBuilder builder);
 
+    public abstract void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull Supplier<IDebuff> debuffSupplier);
+
+    @Deprecated
     public abstract void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull IDebuff debuff);
 
+    public abstract void registerHealingType(@Nonnull Item item,
+        @Nonnull Function<ItemStack, AbstractPartHealer> factory, @Nonnull Function<ItemStack, Integer> applyTime);
+
+    @Deprecated
     public abstract void registerHealingType(@Nonnull Item item,
         @Nonnull Function<ItemStack, AbstractPartHealer> factory, int applyTime);
 
@@ -51,9 +62,17 @@ public abstract class FirstAidRegistry {
     public abstract AbstractPartHealer getPartHealer(@Nullable ItemStack stack);
 
     @Nullable
+    public abstract Integer getPartHealingTime(@Nullable ItemStack stack);
+
+    @Nullable
+    @Deprecated
     public abstract Integer getPartHealingTime(@Nullable Item item);
 
+    @Nullable
+    public abstract IDamageDistribution getDamageDistributionForSource(@Nullable DamageSource source);
+
     @Nonnull
+    @Deprecated
     public abstract IDamageDistribution getDamageDistribution(@Nullable DamageSource source);
 
     @Nonnull

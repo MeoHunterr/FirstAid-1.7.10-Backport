@@ -15,11 +15,12 @@ gui.apply_hint=Pick where to apply the item
 gui.morphine_left=Morphine active(%s left)
 gui.active_item=Currently active
 gui.no_sleep_heal=Sleeping does not restore any health
-gui.sleep_heal_amount=Sleeping restores %s hearts
+gui.sleep_heal_amount=Sleeping restores %s%% of max health
 
 firstaid.tooltip.morphine=Suppresses health debuffs for %s
-firstaid.tooltip.healer=When applied: %s heals total, %s per heal
+firstaid.tooltip.healer=Restores %s hearts total, requires %s per half heart
 
+firstaid.tutorial.notice=TUTORIAL - NO REAL VALUES
 firstaid.tutorial.hint=Press %s for the tutorial
 firstaid.tutorial.welcome=Welcome to the FirstAid mod! This tutorial will guide you through this mod and explain the different mechanics.
 firstaid.tutorial.line1=As you may already have noticed, the vanilla health bar is gone. It has been replaced by this system.
@@ -37,41 +38,90 @@ firstaid.config.damagesystem=Damage system
 firstaid.config.damagesystem.tooltip=Settings regarding the max health of the body's parts. 2 = 1 heart
 firstaid.config.overlay=Overlay
 firstaid.config.overlay.tooltip=Settings regarding the health overlay when ingame
+firstaid.config.internalhealing=Internal Healing
+firstaid.config.internalhealing.tooltip=Settings regarding the internal healing system
 firstaid.config.externalhealing=Healing
 firstaid.config.externalhealing.tooltip=Settings regarding external healing system(like vanilla potions or natural regeneration)
 firstaid.config.debuffs=Debuffs
-firstaid.config.debuffs.tooltip=Enable/Disable specify debuffs on specific body parts
+firstaid.config.debuffs.tooltip=Enable/Disable specific debuffs on specific body parts
+firstaid.config.locationalarmor=Locational Armor
+firstaid.config.locationalarmor.tooltip=Specify how the locational armor is calculated
+firstaid.config.enchantmenthandling=Enchantment Handling
+firstaid.config.enchantmenthandling.tooltip=Specify how enchantments are applied
 firstaid.config.enablesoundsystem=Enable soundsystem
-firstaid.config.enablesoundsystem.tooltip=Set to true to enable the debuff sounds. Requieres enableDebuffs to be true
+firstaid.config.enablesoundsystem.tooltip=Set to true to enable the debuff sounds. Requires enableDebuffs to be true
 firstaid.config.scalemaxhealth=Scale max health
-firstaid.config.scalemaxhealth.tooltip=If true, max health is scaled to your hearts, and the config entries get multiplier to match the max health
+firstaid.config.scalemaxhealth.tooltip=If true, max health is scaled to your hearts, and the config entries get multiplied to match the max health
 firstaid.config.capmaxhealth=Cap max health
 firstaid.config.capmaxhealth.tooltip=If true, max health will be capped at 6 hearts and absorption at 2 hearts per limb. If false, the health cap will be much higher (64 hearts normal and 16 absorption)
+firstaid.config.experimental=Watch setHealth
+firstaid.config.experimental.tooltip=If true, all usages of setHealth from other mods will be captured. Should not cause any problems, but allow mods like scaling health bandages to apply. Server side only
+firstaid.config.sethealth=Watch setHealth
+firstaid.config.sethealth.tooltip=If true, all usages of setHealth from other mods will be captured. Server side only
+firstaid.config.hardmode=Hard mode
+firstaid.config.hardmode.tooltip=If true, starving damages only the body and drowning damages body and head instead of spreading across non-critical limbs
+firstaid.config.debug=Debug mode
+firstaid.config.debug.tooltip=Enabled additional debug logs - may degrade performance
+firstaid.config.vanillahealthcalculation=Vanilla health calculation
+firstaid.config.vanillahealthcalculation.tooltip=Specifies how the vanilla health is calculated
+firstaid.config.usefriendlyrandomdistribution=Friendly random distribution
+firstaid.config.usefriendlyrandomdistribution.tooltip=If true, random damage distribution tries not to kill critical parts if other limbs still have health
+firstaid.config.bandage=Bandage
+firstaid.config.bandage.tooltip=Settings for the bandage item
+firstaid.config.plaster=Plaster
+firstaid.config.plaster.tooltip=Settings for the plaster item
+firstaid.config.totalheals=Total heals
+firstaid.config.totalheals.tooltip=The total heals this item does when applied. 1 heal = half a heart
+firstaid.config.secondsperheal=Seconds per heal
+firstaid.config.secondsperheal.tooltip=The time it takes for a single heal to trigger. Total time this item is active = this * totalHeals
+firstaid.config.applytime=Apply time
+firstaid.config.applytime.tooltip=The time it takes in the GUI to apply the item in milliseconds
 firstaid.config.allownaturalregeneration=Allow natural regeneration
 firstaid.config.allownaturalregeneration.tooltip=Allow vanilla's natural regeneration. Requires "allowOtherHealingItems" to be true\n**WARNING** This sets the gamerule "naturalRegeneration" for all of your worlds internally, so it persists even if you remove the mod
 firstaid.config.allowotherhealingitems=Allow other healing items
 firstaid.config.allowotherhealingitems.tooltip=If false, healing potions and other healing items will have no effect
-firstaid.config.sleephealing=Healing by sleeping
-firstaid.config.sleephealing.tooltip=The total amount of health that will be distributed to all body parts after sleeping(1 = a half heart)
+firstaid.config.sleephealpercentage=Healing by sleeping
+firstaid.config.sleephealpercentage.tooltip=Specifies how much percent of the max health should be restored when sleeping
 firstaid.config.otherregenmultiplier=Other regeneration multiplier
 firstaid.config.otherregenmultiplier.tooltip=The value external regen will be multiplied with. Has no effect if "Allow other healing items" is disabled
 firstaid.config.naturalregenmultiplier=Natural regeneration multiplier
 firstaid.config.naturalregenmultiplier.tooltip=The value vanilla's natural regeneration will be multiplied with. Has no effect if "Allow natural items" is disabled
+firstaid.config.resistancereductionpercentperlevel=Resistance reduction per level
+firstaid.config.resistancereductionpercentperlevel.tooltip=Specifies the percentage of damage reduced per level of the Resistance potion effect (vanilla: 20)
 firstaid.config.showvanillahealthbar=Show vanilla health bar
 firstaid.config.showvanillahealthbar.tooltip=True if the main health bar should be rendered (Will be average health)
-firstaid.config.showoverlay=Show overlay
-firstaid.config.showoverlay.tooltip=True if the overlay should be shown, false otherwise
-firstaid.config.displayhealthasnumber=Display health as number
-firstaid.config.displayhealthasnumber.tooltip=If true the HUD will display the health as numbers instead of the "normal" icons
-firstaid.config.hudscale=HUD scale
-firstaid.config.hudscale.tooltip=A scaling option for the HUD in addition to minecraft's GUI scale
+firstaid.config.vanillahealthbarmode=Vanilla health bar mode
+firstaid.config.vanillahealthbarmode.tooltip=Controls whether the vanilla health bar is hidden, normal, or highlights the lowest critical limb
+firstaid.config.overlaymode=Overlay mode
+firstaid.config.overlaymode.tooltip=Selects the HUD overlay style (OFF, NUMBERS, HEARTS, PLAYER_MODEL, etc.)
+firstaid.config.displaymode=Display mode
+firstaid.config.displaymode.tooltip=Controls HUD auto-hide duration and flash behavior
+firstaid.config.visibledurationticks=HUD visible ticks after health change
+firstaid.config.visibledurationticks.tooltip=Specifies how many ticks (20 ticks = 1 second) the overlay should be visible after health changed (healing/damaging).\nIf set to -1, the HUD is always visible
+firstaid.config.flash=HUD flash on health change
+firstaid.config.flash.tooltip=If set to true, the overlay will flash for a short moment if the health changed. Only affects PLAYER_MODEL overlay
 firstaid.config.position=Position
-firstaid.config.position.tooltip=The relative point of the overlay. 0=top+left, 1=top+right, 2=bottom+left, 3=bottom+right
+firstaid.config.position.tooltip=The relative point of the overlay. TOP_LEFT, TOP_RIGHT, BOTTOM_RIGHT, BOTTOM_LEFT
 firstaid.config.xoffset=X-Axis Offset
 firstaid.config.xoffset.tooltip=The offset on the x axis
 firstaid.config.yoffset=Y-Axis Offset
 firstaid.config.yoffset.tooltip=The offset on the y axis
+firstaid.config.alpha=Alpha
+firstaid.config.alpha.tooltip=Determines the transparency of the overlay. 200 = Maximum transparency, 0 = Fully opaque
+firstaid.config.armortooltipmode=Armor tooltip mode
+firstaid.config.armortooltipmode.tooltip=Controls how locational armor values are displayed in item tooltips (REPLACE, APPEND, NONE)
+firstaid.config.enableeastereggs=Enable easter eggs
+firstaid.config.enableeastereggs.tooltip=Enables fun visual easter eggs on special dates
+firstaid.config.enablelowhealthheartbeat=Enable low-health heartbeat
+firstaid.config.enablelowhealthheartbeat.tooltip=Set to true to play a continuous low-health heartbeat sound when HEAD or BODY is at or below 25% HP (off by default)
+firstaid.config.armorenchantmentmode=Armor enchantment mode
+firstaid.config.armorenchantmentmode.tooltip=Specifies whether armor enchantments are calculated locally on the hit slot or globally like vanilla
 
 keybinds.show_wounds=Show wounds
 
 subtitles.debuff.heartbeat=Heart beats
+gui.next_heal=Next heal: %s seconds
+firstaid.specificarmor= +%s Locational Armor
+firstaid.specificarmor.take= -%s Locational Armor
+firstaid.specifictoughness= +%s Locational Armor Toughness
+firstaid.specifictoughness.take= -%s Locational Armor Toughness

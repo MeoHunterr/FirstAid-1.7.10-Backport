@@ -87,7 +87,7 @@ public class MessageApplyHealingItem implements IMessage {
         AbstractDamageablePart damageablePart = damageModel.getFromEnum(part);
         damageablePart.activeHealer = healer;
         if (FirstAid.NETWORKING != null) {
-            FirstAid.NETWORKING.sendTo(new MessageResync(damageModel), player);
+            FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, false), player);
         }
         return true;
     }

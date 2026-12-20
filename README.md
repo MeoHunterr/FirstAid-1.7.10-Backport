@@ -26,10 +26,10 @@ This project uses RetroFuturaGradle and targets **Java 8 / Minecraft 1.7.10**.
 ./gradlew build
 
 # Build a clean release version
-VERSION=1.0.0 ./gradlew clean test build
+VERSION=1.1.0 ./gradlew clean test build
 ```
 
-The compiled mod JAR is output to `build/libs/` (e.g. `build/libs/firstaid-1.0.0.jar`).
+The compiled mod JAR is output to `build/libs/` (e.g. `build/libs/firstaid-1.1.0.jar`).
 
 ---
 
@@ -37,4 +37,5 @@ The compiled mod JAR is output to `build/libs/` (e.g. `build/libs/firstaid-1.0.0
 
 - **License:** Licensed under the **GNU General Public License v3.0 (GPL-3.0)** — see the [LICENSE](LICENSE) file for details.
 - **Original Author:** Backported from [FirstAid](https://github.com/ichttt/FirstAid) by **ichttt** (and **TechnikforLife**).
+- **1.7.10 Backport:** **meohunterr**
 - **Audio Attribution:** `heartbeat.ogg` is used under **CC Attribution 3.0**, sourced from [Human Heartbeat on SoundBible](http://soundbible.com/2162-Human-Heartbeat.html).

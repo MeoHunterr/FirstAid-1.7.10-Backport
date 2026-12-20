@@ -5,7 +5,7 @@ import net.minecraft.client.resources.IReloadableResourceManager;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraftforge.client.GuiIngameForge;
+import net.minecraft.potion.Potion;
 import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.input.Keyboard;
@@ -22,13 +22,15 @@ import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
 import ichttt.mods.firstaid.client.ClientConfigurationHandler;
 import ichttt.mods.firstaid.client.ClientEventHandler;
+import ichttt.mods.firstaid.client.ClientFirstAidPotion;
 import ichttt.mods.firstaid.client.DebuffTimedSound;
 import ichttt.mods.firstaid.client.HUDHandler;
 import ichttt.mods.firstaid.client.gui.GuiHealthScreen;
 import ichttt.mods.firstaid.client.util.EventCalendar;
+import ichttt.mods.firstaid.client.util.HealthRenderUtils;
 import ichttt.mods.firstaid.common.FirstAidConfig;
-import ichttt.mods.firstaid.common.damagesystem.PlayerDamageModel;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
+import ichttt.mods.firstaid.common.network.MessageConfiguration;
 
 @SideOnly(Side.CLIENT)
 public class ClientProxy extends CommonProxy {
@@ -49,11 +51,10 @@ public class ClientProxy extends CommonProxy {
             .bus()
             .register(ClientEventHandler.INSTANCE);
         ClientRegistry.registerKeyBinding(showWounds);
-        GuiIngameForge.renderHealth = FirstAidConfig.overlay.showVanillaHealthBar;
         if (Minecraft.getMinecraft()
             .getResourceManager() instanceof IReloadableResourceManager) {
             ((IReloadableResourceManager) Minecraft.getMinecraft()
-                .getResourceManager()).registerReloadListener(manager -> HUDHandler.rebuildTranslationTable());
+                .getResourceManager()).registerReloadListener(HUDHandler.INSTANCE);
         }
         EventCalendar.checkDate();
     }
@@ -61,6 +62,29 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void postInit(FMLPostInitializationEvent event) {
         super.postInit(event);
+    }
+
+    @Override
+    public Potion createMorphinePotion(int id) {
+        return new ClientFirstAidPotion(id, false, 0xDDDDDD, "morphine");
+    }
+
+    @Override
+    public int getMaxRenderSize(AbstractPlayerDamageModel damageModel) {
+        int max = 0;
+        Minecraft mc = Minecraft.getMinecraft();
+        for (AbstractDamageablePart part : damageModel) {
+            int newMax;
+            if (FirstAidConfig.overlay.overlayMode == FirstAidConfig.Overlay.OverlayMode.NUMBERS) {
+                String text = HealthRenderUtils.TEXT_FORMAT.format(part.currentHealth) + "/" + part.getMaxHealth();
+                newMax = (mc != null && mc.fontRenderer != null ? mc.fontRenderer.getStringWidth(text)
+                    : text.length() * 6) + 1;
+            } else {
+                newMax = (int) ((((int) (part.getMaxHealth() + part.getAbsorption() + 0.9999F)) + 1) / 2F * 9F);
+            }
+            max = Math.max(max, newMax);
+        }
+        return max;
     }
 
     @Override
@@ -77,31 +101,28 @@ public class ClientProxy extends CommonProxy {
     }
 
     @Override
-    public void handleResync(NBTTagCompound damageModelTag) {
+    public void handleSyncDamageModel(NBTTagCompound damageModelTag, boolean scaleMaxHealth) {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
         if (player == null || damageModelTag == null) {
             return;
         }
-        AbstractPlayerDamageModel damageModel = FirstAid.activeDamageConfig != null ? PlayerDamageModel.create()
-            : PlayerDamageModel.createTemp();
+        AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
+        if (damageModel == null) {
+            return;
+        }
+        if (scaleMaxHealth) {
+            damageModel.runScaleLogic(player);
+        }
         damageModel.deserializeNBT(damageModelTag);
-        PlayerDataManager.setDamageModel(player, damageModel);
     }
 
     @Override
-    public void handleReceiveConfiguration(NBTTagCompound damageModelTag, FirstAidConfig.ExternalHealing healingCfg,
-        FirstAidConfig.DamageSystem damageCfg, boolean scaleMaxHealth, boolean capMaxHealth) {
-        ClientConfigurationHandler.handleReceiveConfiguration(
-            damageModelTag,
-            healingCfg,
-            damageCfg,
-            scaleMaxHealth,
-            capMaxHealth,
-            Minecraft.getMinecraft().thePlayer);
+    public void handleReceiveConfiguration(MessageConfiguration message) {
+        ClientConfigurationHandler.handleReceiveConfiguration(message, Minecraft.getMinecraft().thePlayer);
     }
 
     @Override
-    public void handleReceiveDamage(EnumPlayerPart part, float damageAmount, float minHealth) {
+    public void handleUpdatePart(EnumPlayerPart part, int maxHealth, float absorption, float currentHealth) {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
         if (player == null || part == null) {
             return;
@@ -111,7 +132,9 @@ public class ClientProxy extends CommonProxy {
             return;
         }
         AbstractDamageablePart damageablePart = damageModel.getFromEnum(part);
-        damageablePart.damage(damageAmount, null, false, minHealth);
+        damageablePart.setMaxHealth(maxHealth);
+        damageablePart.setAbsorption(absorption);
+        damageablePart.currentHealth = currentHealth;
     }
 
     @Override

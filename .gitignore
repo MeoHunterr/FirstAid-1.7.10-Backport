@@ -100,6 +100,7 @@ addon.late.local.gradle.kts
 
 # Misc. #
 ref/
+ref1.12.2/
 *.iml
 *.ipr
 *.iws

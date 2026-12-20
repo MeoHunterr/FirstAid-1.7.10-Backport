@@ -1,191 +1,259 @@
 package ichttt.mods.firstaid.common.apiimpl;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
-import org.apache.commons.lang3.ArrayUtils;
-import org.apache.commons.lang3.tuple.Pair;
+import net.minecraft.util.DamageSource;
 
 import ichttt.mods.firstaid.FirstAid;
 import ichttt.mods.firstaid.api.FirstAidRegistry;
 import ichttt.mods.firstaid.api.debuff.builder.DebuffBuilderFactory;
 import ichttt.mods.firstaid.api.debuff.builder.IDebuffBuilder;
+import ichttt.mods.firstaid.api.distribution.DamageDistributionBuilderFactory;
 import ichttt.mods.firstaid.api.enums.EnumDebuffSlot;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
+import ichttt.mods.firstaid.api.item.HealingItemApiHelper;
 import ichttt.mods.firstaid.common.FirstAidConfig;
+import ichttt.mods.firstaid.common.apiimpl.distribution.DamageDistributionBuilderFactoryImpl;
 import ichttt.mods.firstaid.common.damagesystem.PartHealer;
 import ichttt.mods.firstaid.common.items.FirstAidItems;
 
 public class RegistryManager {
 
-    public static final String HEARTBEAT_SOUND = FirstAid.MODID + ":debuff.heartbeat";
-    public static final List<String> debuffConfigErrors = new ArrayList<>();
+    public static final String HEARTBEAT_SOUND = "firstaid:debuff.heartbeat";
+    public static final List<String> debuffConfigErrors = new ArrayList<String>();
 
     public static void setupRegistries() {
-        FirstAidRegistryImpl.setup();
+        FirstAidRegistry.setImpl(FirstAidRegistryImpl.INSTANCE);
         DebuffBuilderFactory.setInstance(DebuffBuilderFactoryImpl.INSTANCE);
+        DamageDistributionBuilderFactory.setInstance(DamageDistributionBuilderFactoryImpl.INSTANCE);
+        HealingItemApiHelper.INSTANCE = HealingItemApiHelperImpl.INSTANCE;
     }
 
     public static void registerDefaults() {
-        FirstAid.LOG.debug("Registering default FirstAid damage distributions and debuffs");
-        FirstAidRegistry registry = Objects.requireNonNull(FirstAidRegistry.getImpl(), "FirstAidRegistry not setup");
+        FirstAid.LOG.debug("Registering defaults registry values");
+        FirstAidRegistry registry = FirstAidRegistry.getImpl();
+        if (registry == null) {
+            throw new IllegalStateException("The api deterministic instance is null!");
+        }
+        DamageDistributionBuilderFactory distFactory = DamageDistributionBuilderFactory.getInstance();
 
-        // --- HEALING TYPES ---
-        registry.registerHealingType(FirstAidItems.BANDAGE, stack -> new PartHealer(18 * 20, 4, stack), 2500);
-        registry.registerHealingType(FirstAidItems.PLASTER, stack -> new PartHealer(22 * 20, 2, stack), 3000);
+        // --- Healing types (only register if not already registered by ItemHealing constructor in preInit) ---
+        if (FirstAidItems.BANDAGE != null
+            && registry.getPartHealer(new net.minecraft.item.ItemStack(FirstAidItems.BANDAGE)) == null) {
+            registry.registerHealingType(
+                FirstAidItems.BANDAGE,
+                stack -> new PartHealer(
+                    getInternalHealing().bandage.secondsPerHeal * 20,
+                    getInternalHealing().bandage.totalHeals,
+                    stack),
+                stack -> Integer.valueOf(getInternalHealing().bandage.applyTime));
+        }
+        if (FirstAidItems.PLASTER != null
+            && registry.getPartHealer(new net.minecraft.item.ItemStack(FirstAidItems.PLASTER)) == null) {
+            registry.registerHealingType(
+                FirstAidItems.PLASTER,
+                stack -> new PartHealer(
+                    getInternalHealing().plaster.secondsPerHeal * 20,
+                    getInternalHealing().plaster.totalHeals,
+                    stack),
+                stack -> Integer.valueOf(getInternalHealing().plaster.applyTime));
+        }
 
-        // --- DAMAGE SOURCES ---
-        List<Pair<Integer, EnumPlayerPart[]>> feetList = new ArrayList<>(2);
-        feetList.add(
-            Pair.of(
-                EnumPlayerPart.ARMOR_SLOT_BOOTS,
-                new EnumPlayerPart[] { EnumPlayerPart.LEFT_FOOT, EnumPlayerPart.RIGHT_FOOT }));
-        feetList.add(
-            Pair.of(
-                EnumPlayerPart.ARMOR_SLOT_LEGGINGS,
-                new EnumPlayerPart[] { EnumPlayerPart.LEFT_LEG, EnumPlayerPart.RIGHT_LEG }));
-        registry.bindDamageSourceStandard("fall", feetList);
-        registry.bindDamageSourceStandard("hotFloor", feetList);
+        // --- Damage distributions ---
+        distFactory.newStandardBuilder()
+            .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_BOOTS, EnumPlayerPart.LEFT_FOOT, EnumPlayerPart.RIGHT_FOOT)
+            .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_LEGGINGS, EnumPlayerPart.LEFT_LEG, EnumPlayerPart.RIGHT_LEG)
+            .registerStatic(DamageSource.fall);
 
-        List<Pair<Integer, EnumPlayerPart[]>> headList = new ArrayList<>(1);
-        headList.add(Pair.of(EnumPlayerPart.ARMOR_SLOT_HELMET, new EnumPlayerPart[] { EnumPlayerPart.HEAD }));
-        registry.bindDamageSourceStandard("anvil", headList);
-        registry.bindDamageSourceStandard("fallingBlock", headList);
+        distFactory.newStandardBuilder()
+            .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_HELMET, EnumPlayerPart.HEAD)
+            .registerStatic(DamageSource.anvil, DamageSource.fallingBlock);
 
-        registry.bindDamageSourceRandom("drown", false, true);
-        registry.bindDamageSourceRandom("inWall", false, true);
-        registry.bindDamageSourceRandom("suffocate", false, true);
+        distFactory.newStandardBuilder()
+            .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_HELMET, EnumPlayerPart.HEAD)
+            .addDistributionLayer(
+                EnumPlayerPart.ARMOR_SLOT_CHESTPLATE,
+                EnumPlayerPart.LEFT_ARM,
+                EnumPlayerPart.RIGHT_ARM)
+            .ignoreOrder()
+            .registerStatic("lightningBolt");
 
-        List<Pair<Integer, EnumPlayerPart[]>> bodyOnlyList = new ArrayList<>(1);
-        bodyOnlyList.add(Pair.of(EnumPlayerPart.ARMOR_SLOT_CHESTPLATE, new EnumPlayerPart[] { EnumPlayerPart.BODY }));
-        registry.bindDamageSourceStandard("starve", bodyOnlyList);
+        distFactory.newRandomBuilder()
+            .registerStatic(DamageSource.magic);
 
-        List<Pair<Integer, EnumPlayerPart[]>> bodyHeadList = new ArrayList<>(2);
-        bodyHeadList.add(Pair.of(EnumPlayerPart.ARMOR_SLOT_CHESTPLATE, new EnumPlayerPart[] { EnumPlayerPart.BODY }));
-        bodyHeadList.add(Pair.of(EnumPlayerPart.ARMOR_SLOT_HELMET, new EnumPlayerPart[] { EnumPlayerPart.HEAD }));
-        registry.bindDamageSourceStandard("dehydration", bodyHeadList);
-        registry.bindDamageSourceStandard("thirst", bodyHeadList);
-        registry.bindDamageSourceStandard("heatstroke", bodyHeadList);
-        registry.bindDamageSourceStandard("hypothermia", bodyHeadList);
-        registry.bindDamageSourceStandard("frostbite", bodyHeadList);
+        if (FirstAidConfig.hardMode) {
+            distFactory.newStandardBuilder()
+                .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_CHESTPLATE, EnumPlayerPart.BODY)
+                .disableNeighbourRestDistribution()
+                .registerStatic(DamageSource.starve);
 
-        registry.bindDamageSourceRandom("magic", false, false);
+            distFactory.newStandardBuilder()
+                .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_CHESTPLATE, EnumPlayerPart.BODY)
+                .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_HELMET, EnumPlayerPart.HEAD)
+                .ignoreOrder()
+                .disableNeighbourRestDistribution()
+                .registerStatic(DamageSource.drown);
+        } else {
+            distFactory.newRandomBuilder()
+                .tryNoKill()
+                .registerStatic(DamageSource.starve, DamageSource.drown);
+        }
 
-        // --- DEBUFFS ---
+        distFactory.newRandomBuilder()
+            .tryNoKill()
+            .registerStatic(DamageSource.inWall);
+        distFactory.newRandomBuilder()
+            .tryNoKill()
+            .registerStatic("suffocate");
+
+        // Dynamic explosion distribution (1.12.2 EqualDamageDistribution, reductionMultiplier = 0.8F)
+        distFactory.newEqualBuilder()
+            .reductionMultiplier(0.8F)
+            .registerDynamic(DamageSource::isExplosion);
+
+        // Preserve 1.7.10 EnviroMine / survival mod damage source mappings
+        distFactory.newStandardBuilder()
+            .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_CHESTPLATE, EnumPlayerPart.BODY)
+            .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_HELMET, EnumPlayerPart.HEAD)
+            .registerStatic("dehydration", "thirst", "heatstroke", "hypothermia", "frostbite");
+
+        // --- Debuffs ---
+        loadAllDebuffs();
+    }
+
+    private static FirstAidConfig.InternalHealing getInternalHealing() {
+        return FirstAid.activeInternalHealingConfig != null ? FirstAid.activeInternalHealingConfig
+            : FirstAidConfig.internalHealing;
+    }
+
+    private static void loadAllDebuffs() {
+        debuffConfigErrors.clear();
         DebuffBuilderFactory factory = DebuffBuilderFactory.getInstance();
-        loadValuesFromConfig(
+        if (factory == null) {
+            throw new IllegalStateException("DebuffBuilderFactory not initialized!");
+        }
+
+        // HEAD: blindness & nausea (on hit)
+        loadOnHitDebuff(
             factory,
             "blindness",
-            () -> FirstAidConfig.debuffs.head.blindness,
-            HEARTBEAT_SOUND,
             FirstAidConfig.debuffs.head.blindnessConditions,
-            EnumDebuffSlot.HEAD);
-
-        loadValuesFromConfig(
+            () -> FirstAidConfig.debuffs.enableDebuffs && FirstAidConfig.debuffs.head.blindness,
+            EnumDebuffSlot.HEAD,
+            HEARTBEAT_SOUND);
+        loadOnHitDebuff(
             factory,
             "nausea",
-            () -> FirstAidConfig.debuffs.head.nausea,
-            null,
             FirstAidConfig.debuffs.head.nauseaConditions,
-            EnumDebuffSlot.HEAD);
+            () -> FirstAidConfig.debuffs.enableDebuffs && FirstAidConfig.debuffs.head.nausea,
+            EnumDebuffSlot.HEAD,
+            null);
 
-        loadValuesFromConfig(
+        // BODY: nausea (on hit) & weakness (constant)
+        loadOnHitDebuff(
             factory,
             "nausea",
-            () -> FirstAidConfig.debuffs.body.nausea,
-            null,
             FirstAidConfig.debuffs.body.nauseaConditions,
-            EnumDebuffSlot.BODY);
-
-        loadValuesFromConfig(
+            () -> FirstAidConfig.debuffs.enableDebuffs && FirstAidConfig.debuffs.body.nausea,
+            EnumDebuffSlot.BODY,
+            null);
+        loadConstantDebuff(
             factory,
             "weakness",
-            () -> FirstAidConfig.debuffs.body.weakness,
             FirstAidConfig.debuffs.body.weaknessConditions,
+            () -> FirstAidConfig.debuffs.enableDebuffs && FirstAidConfig.debuffs.body.weakness,
             EnumDebuffSlot.BODY);
 
-        loadValuesFromConfig(
+        // ARMS: mining_fatigue (constant, shared)
+        loadConstantDebuff(
             factory,
             "mining_fatigue",
-            () -> FirstAidConfig.debuffs.arms.miningFatigue,
             FirstAidConfig.debuffs.arms.miningFatigueConditions,
+            () -> FirstAidConfig.debuffs.enableDebuffs && FirstAidConfig.debuffs.arms.miningFatigue,
             EnumDebuffSlot.ARMS);
 
-        loadValuesFromConfig(
+        // LEGS_AND_FEET: slowness (constant, shared)
+        loadConstantDebuff(
             factory,
             "slowness",
-            () -> FirstAidConfig.debuffs.legsAndFeet.slowness,
             FirstAidConfig.debuffs.legsAndFeet.slownessConditions,
+            () -> FirstAidConfig.debuffs.enableDebuffs && FirstAidConfig.debuffs.legsAndFeet.slowness,
             EnumDebuffSlot.LEGS_AND_FEET);
     }
 
-    private static void loadValuesFromConfig(DebuffBuilderFactory factory, String potionName,
-        BooleanSupplier enableCondition, String soundName, FirstAidConfig.Debuffs.ConditionOnHit config,
-        EnumDebuffSlot slot) {
-        if (config.debuffLength.length != config.damageTaken.length) {
-            logError("The fields do not have the same amount of values!", potionName, slot);
+    private static void loadOnHitDebuff(DebuffBuilderFactory factory, String potionName,
+        FirstAidConfig.Debuffs.ConditionOnHit config, BooleanSupplier isEnabled, EnumDebuffSlot slot,
+        String soundName) {
+        if (config.damageTaken.length != config.debuffLength.length) {
+            logError(
+                "The fields to break in are not the same length for on-hit debuff " + potionName + " on " + slot,
+                slot);
             return;
         }
-        if (config.debuffLength.length == 0) {
-            logError("The fields are empty!", potionName, slot);
+        if (config.damageTaken.length == 0) {
+            logError("Empty condition array for on-hit debuff " + potionName + " on " + slot, slot);
             return;
         }
-
-        float[] sorted = new float[config.damageTaken.length];
-        System.arraycopy(config.damageTaken, 0, sorted, 0, config.damageTaken.length);
-        Arrays.sort(sorted);
-        ArrayUtils.reverse(sorted);
-        if (!Arrays.equals(sorted, config.damageTaken)) {
-            logError("The damageTaken field is not sorted descending!", potionName, slot);
-            return;
-        }
-
-        IDebuffBuilder builder = factory.newOnHitDebuffBuilder(potionName);
-        builder.addEnableCondition(enableCondition);
-        for (int i = 0; i < config.damageTaken.length; i++) {
-            builder.addBound(config.damageTaken[i], config.debuffLength[i]);
-        }
+        IDebuffBuilder builder = factory.newOnHitDebuffBuilder(potionName)
+            .addEnableCondition(isEnabled);
         if (soundName != null) {
             builder.addSoundEffect(soundName);
         }
+        float prev = Float.MAX_VALUE;
+        for (int i = 0; i < config.damageTaken.length; i++) {
+            float dmg = config.damageTaken[i];
+            if (dmg > prev) {
+                logError(
+                    "damageTaken must be sorted descending for " + potionName + " on " + slot + " (entry " + i + ")",
+                    slot);
+                return;
+            }
+            prev = dmg;
+            builder.addBound(dmg, config.debuffLength[i]);
+        }
         builder.register(slot);
     }
 
-    private static void loadValuesFromConfig(DebuffBuilderFactory factory, String potionName,
-        BooleanSupplier enableCondition, FirstAidConfig.Debuffs.ConditionConstant config, EnumDebuffSlot slot) {
-        if (config.debuffStrength.length != config.healthPercentageLeft.length) {
-            logError("The fields do not have the same amount of values!", potionName, slot);
+    private static void loadConstantDebuff(DebuffBuilderFactory factory, String potionName,
+        FirstAidConfig.Debuffs.ConditionConstant config, BooleanSupplier isEnabled, EnumDebuffSlot slot) {
+        if (config.healthPercentageLeft.length != config.debuffStrength.length) {
+            logError(
+                "The fields to break in are not the same length for constant debuff " + potionName + " on " + slot,
+                slot);
             return;
         }
         if (config.healthPercentageLeft.length == 0) {
-            logError("The fields are empty!", potionName, slot);
+            logError("Empty condition array for constant debuff " + potionName + " on " + slot, slot);
             return;
         }
-
-        float[] sorted = new float[config.healthPercentageLeft.length];
-        System.arraycopy(config.healthPercentageLeft, 0, sorted, 0, config.healthPercentageLeft.length);
-        Arrays.sort(sorted);
-        if (!Arrays.equals(sorted, config.healthPercentageLeft)) {
-            logError("The healthPercentageLeft field is not sorted ascending!", potionName, slot);
-            return;
-        }
-
-        IDebuffBuilder builder = factory.newConstantDebuffBuilder(potionName);
-        builder.addEnableCondition(enableCondition);
+        IDebuffBuilder builder = factory.newConstantDebuffBuilder(potionName)
+            .addEnableCondition(isEnabled);
+        float prev = -1F;
         for (int i = 0; i < config.healthPercentageLeft.length; i++) {
-            builder.addBound(config.healthPercentageLeft[i], config.debuffStrength[i]);
+            float ratio = config.healthPercentageLeft[i];
+            if (ratio < prev) {
+                logError(
+                    "healthPercentageLeft must be sorted ascending for " + potionName
+                        + " on "
+                        + slot
+                        + " (entry "
+                        + i
+                        + ")",
+                    slot);
+                return;
+            }
+            prev = ratio;
+            builder.addBound(ratio, config.debuffStrength[i]);
         }
         builder.register(slot);
     }
 
-    private static void logError(String error, String potionName, EnumDebuffSlot slot) {
-        String errorMsg = String
-            .format("Invalid config entry for debuff %s at part %s: %s", potionName, slot.toString(), error);
-        FirstAid.LOG.warn(errorMsg);
-        debuffConfigErrors.add(errorMsg);
+    private static void logError(String errorMsg, EnumDebuffSlot slot) {
+        String error = String.format("Invalid config entry for debuff %s: %s", slot.toString(), errorMsg);
+        FirstAid.LOG.warn(error);
+        debuffConfigErrors.add(error);
     }
 
     public static void finalizeRegistries() {

@@ -132,7 +132,12 @@ public class DamageablePart extends AbstractDamageablePart {
         if (nbt.hasKey("maxHealth") && FirstAid.scaleMaxHealth) {
             setMaxHealth(nbt.getInteger("maxHealth"));
         }
-        currentHealth = Math.max(0F, Math.min(maxHealth, nbt.getFloat("health")));
+        float loadedHealth = nbt.getFloat("health");
+        if (!Float.isNaN(loadedHealth) && !Float.isInfinite(loadedHealth)) {
+            currentHealth = Math.max(0F, Math.min(maxHealth, loadedHealth));
+        } else {
+            currentHealth = maxHealth;
+        }
 
         activeHealer = null;
         if (nbt.hasKey("healer")) {

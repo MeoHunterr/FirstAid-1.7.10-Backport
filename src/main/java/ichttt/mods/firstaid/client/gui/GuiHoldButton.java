@@ -70,53 +70,63 @@ public class GuiHoldButton extends GuiButton {
             && mouseX < this.xPosition + this.width
             && mouseY < this.yPosition + this.height;
         int hoverState = this.getHoverState(this.field_146123_n);
-        GL11.glEnable(GL11.GL_BLEND);
-        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
-        GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        this.drawTexturedModalRect(
-            this.xPosition,
-            this.yPosition,
-            0,
-            46 + hoverState * 20,
-            this.width / 2,
-            this.height);
-        this.drawTexturedModalRect(
-            this.xPosition + this.width / 2,
-            this.yPosition,
-            200 - this.width / 2,
-            46 + hoverState * 20,
-            this.width / 2,
-            this.height);
-        this.mouseDragged(mc, mouseX, mouseY);
-
-        int textColor = 14737632;
-        if (packedFGColour != 0) {
-            textColor = packedFGColour;
-        } else if (!this.enabled) {
-            textColor = 10526880;
-        } else if (this.field_146123_n) {
-            textColor = 16777120;
-        }
-
-        if (textScaleFactor != 1.0F) {
-            GL11.glPushMatrix();
-            GL11.glScalef(textScaleFactor, textScaleFactor, 1.0F);
-            this.drawCenteredString(
-                fontRenderer,
-                this.displayString,
-                Math.round((this.xPosition + this.width / 2) / textScaleFactor),
-                Math.round((this.yPosition + (this.height - 8) / 2) / textScaleFactor),
-                textColor);
-            GL11.glPopMatrix();
-        } else {
-            this.drawCenteredString(
-                fontRenderer,
-                this.displayString,
+        boolean wasBlend = GL11.glIsEnabled(GL11.GL_BLEND);
+        try {
+            GL11.glEnable(GL11.GL_BLEND);
+            OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+            GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
+            this.drawTexturedModalRect(
+                this.xPosition,
+                this.yPosition,
+                0,
+                46 + hoverState * 20,
+                this.width / 2,
+                this.height);
+            this.drawTexturedModalRect(
                 this.xPosition + this.width / 2,
-                this.yPosition + (this.height - 8) / 2,
-                textColor);
+                this.yPosition,
+                200 - this.width / 2,
+                46 + hoverState * 20,
+                this.width / 2,
+                this.height);
+            this.mouseDragged(mc, mouseX, mouseY);
+
+            int textColor = 14737632;
+            if (packedFGColour != 0) {
+                textColor = packedFGColour;
+            } else if (!this.enabled) {
+                textColor = 10526880;
+            } else if (this.field_146123_n) {
+                textColor = 16777120;
+            }
+
+            if (textScaleFactor != 1.0F) {
+                GL11.glPushMatrix();
+                try {
+                    GL11.glScalef(textScaleFactor, textScaleFactor, 1.0F);
+                    this.drawCenteredString(
+                        fontRenderer,
+                        this.displayString,
+                        Math.round((this.xPosition + this.width / 2) / textScaleFactor),
+                        Math.round((this.yPosition + (this.height - 8) / 2) / textScaleFactor),
+                        textColor);
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            } else {
+                this.drawCenteredString(
+                    fontRenderer,
+                    this.displayString,
+                    this.xPosition + this.width / 2,
+                    this.yPosition + (this.height - 8) / 2,
+                    textColor);
+            }
+        } finally {
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            if (!wasBlend) {
+                GL11.glDisable(GL11.GL_BLEND);
+            }
         }
-        GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
     @Override

@@ -4,6 +4,7 @@ import java.util.Calendar;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import ichttt.mods.firstaid.common.FirstAidConfig;
 
 @SideOnly(Side.CLIENT)
 public class EventCalendar {
@@ -59,7 +60,7 @@ public class EventCalendar {
     }
 
     public static boolean isGuiFun() {
-        return isNewYear || isHalloween || isAFDay;
+        return FirstAidConfig.overlay.enableEasterEggs && (isNewYear || isHalloween || isAFDay);
     }
 
     public static boolean isNewYear() {

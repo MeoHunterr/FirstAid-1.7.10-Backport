@@ -154,15 +154,21 @@ public class DamageModelAndHealerTest {
 
     @Test
     public void testNeighbourGraphAndStandardOverflowDamage() {
-        // Verify neighbour graph matches 1.11.2 EnumPlayerPart
+        // Verify fixed 1.12.2 EnumPlayerPart neighbour graph
         assertEquals(
-            new HashSet<EnumPlayerPart>(Arrays.asList(EnumPlayerPart.LEFT_ARM, EnumPlayerPart.BODY)),
+            new HashSet<EnumPlayerPart>(Arrays.asList(EnumPlayerPart.BODY)),
             new HashSet<EnumPlayerPart>(EnumPlayerPart.HEAD.getNeighbours()));
         assertEquals(
             new HashSet<EnumPlayerPart>(Arrays.asList(EnumPlayerPart.LEFT_LEG, EnumPlayerPart.RIGHT_FOOT)),
             new HashSet<EnumPlayerPart>(EnumPlayerPart.LEFT_FOOT.getNeighbours()));
         assertEquals(
-            new HashSet<EnumPlayerPart>(Arrays.asList(EnumPlayerPart.HEAD, EnumPlayerPart.RIGHT_ARM)),
+            new HashSet<EnumPlayerPart>(
+                Arrays.asList(
+                    EnumPlayerPart.HEAD,
+                    EnumPlayerPart.LEFT_ARM,
+                    EnumPlayerPart.RIGHT_ARM,
+                    EnumPlayerPart.LEFT_LEG,
+                    EnumPlayerPart.RIGHT_LEG)),
             new HashSet<EnumPlayerPart>(EnumPlayerPart.BODY.getNeighbours()));
 
         // Overflow test: HEAD (4 HP) hit by 6F anvil damage -> 4F to HEAD, 2F overflows to HEAD's neighbours
@@ -293,8 +299,14 @@ public class DamageModelAndHealerTest {
             "On-hit Blindness must be suppressed while morphine is active",
             player.isPotionActive(Potion.blindness));
 
-        // Drain morphine ticks to 0 -> Weakness must re-enable automatically
-        for (int t = 1; t < remaining; t++) {
+        // Drain morphine ticks to 0 (advancing active Morphine PotionEffect just like vanilla EntityLivingBase)
+        for (int t = 0; t < remaining; t++) {
+            if (FirstAid.MORPHINE != null) {
+                net.minecraft.potion.PotionEffect effect = player.getActivePotionEffect(FirstAid.MORPHINE);
+                if (effect != null && !effect.onUpdate(player)) {
+                    player.removePotionEffect(FirstAid.MORPHINE.id);
+                }
+            }
             model.tick(serverWorld, player);
         }
         assertEquals(0, model.getMorphineTicks());

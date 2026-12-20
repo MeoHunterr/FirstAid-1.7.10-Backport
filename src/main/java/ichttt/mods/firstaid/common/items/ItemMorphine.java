@@ -10,7 +10,7 @@ import net.minecraft.world.World;
 import ichttt.mods.firstaid.FirstAid;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
-import ichttt.mods.firstaid.common.network.MessageResync;
+import ichttt.mods.firstaid.common.network.MessageSyncDamageModel;
 
 public class ItemMorphine extends Item {
 
@@ -23,19 +23,17 @@ public class ItemMorphine extends Item {
 
     @Override
     public ItemStack onEaten(ItemStack stack, World world, EntityPlayer player) {
-        if (player != null) {
+        if (!world.isRemote) {
             AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
             if (damageModel != null) {
-                if (!world.isRemote) {
-                    damageModel.applyMorphine();
-                    if (player instanceof EntityPlayerMP) {
-                        FirstAid.NETWORKING.sendTo(new MessageResync(damageModel), (EntityPlayerMP) player);
-                    }
+                damageModel.applyMorphine(player);
+                if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
+                    FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, false), (EntityPlayerMP) player);
                 }
             }
-            if (!player.capabilities.isCreativeMode) {
-                stack.stackSize--;
-            }
+        }
+        if (!player.capabilities.isCreativeMode) {
+            stack.stackSize--;
         }
         return stack;
     }
@@ -46,13 +44,13 @@ public class ItemMorphine extends Item {
     }
 
     @Override
-    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
-        player.setItemInUse(stack, this.getMaxItemUseDuration(stack));
-        return stack;
+    public int getMaxItemUseDuration(ItemStack stack) {
+        return 40;
     }
 
     @Override
-    public int getMaxItemUseDuration(ItemStack stack) {
-        return 40;
+    public ItemStack onItemRightClick(ItemStack stack, World world, EntityPlayer player) {
+        player.setItemInUse(stack, this.getMaxItemUseDuration(stack));
+        return stack;
     }
 }

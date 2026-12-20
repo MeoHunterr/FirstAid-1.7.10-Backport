@@ -28,11 +28,11 @@ import ichttt.mods.firstaid.common.items.FirstAidItems;
 import ichttt.mods.firstaid.common.network.MessageAddHealth;
 import ichttt.mods.firstaid.common.network.MessageApplyAbsorption;
 import ichttt.mods.firstaid.common.network.MessageApplyHealingItem;
-import ichttt.mods.firstaid.common.network.MessageClientUpdate;
+import ichttt.mods.firstaid.common.network.MessageClientRequest;
+import ichttt.mods.firstaid.common.network.MessageConfiguration;
 import ichttt.mods.firstaid.common.network.MessagePlayHurtSound;
-import ichttt.mods.firstaid.common.network.MessageReceiveConfiguration;
-import ichttt.mods.firstaid.common.network.MessageReceiveDamage;
-import ichttt.mods.firstaid.common.network.MessageResync;
+import ichttt.mods.firstaid.common.network.MessageSyncDamageModel;
+import ichttt.mods.firstaid.common.network.MessageUpdatePart;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
@@ -93,16 +93,16 @@ public class NetworkAndClientQueueTest {
     }
 
     @Test
-    public void testMessageClientUpdateRoundTripAllTypes() {
-        for (MessageClientUpdate.Type type : MessageClientUpdate.Type.values()) {
-            MessageClientUpdate msg = new MessageClientUpdate(type);
+    public void testMessageClientRequestRoundTripAllTypes() {
+        for (MessageClientRequest.Type type : MessageClientRequest.Type.VALUES) {
+            MessageClientRequest msg = new MessageClientRequest(type);
             ByteBuf buf = Unpooled.buffer();
             msg.toBytes(buf);
 
-            MessageClientUpdate decoded = new MessageClientUpdate();
+            MessageClientRequest decoded = new MessageClientRequest();
             decoded.fromBytes(buf);
             assertEquals(0, buf.readableBytes());
-            assertEquals(type, TestHarness.getField(MessageClientUpdate.class, decoded, "type"));
+            assertEquals(type, decoded.getType());
         }
     }
 
@@ -122,27 +122,22 @@ public class NetworkAndClientQueueTest {
     }
 
     @Test
-    public void testMessageReceiveDamageRoundTrip() {
-        MessageReceiveDamage msg = new MessageReceiveDamage(EnumPlayerPart.BODY, 3.5F, 1.0F);
+    public void testMessageUpdatePartRoundTrip() {
+        MessageUpdatePart msg = new MessageUpdatePart(EnumPlayerPart.BODY.id, 6, 2.0F, 3.5F);
         ByteBuf buf = Unpooled.buffer();
         msg.toBytes(buf);
 
-        MessageReceiveDamage decoded = new MessageReceiveDamage();
+        MessageUpdatePart decoded = new MessageUpdatePart();
         decoded.fromBytes(buf);
         assertEquals(0, buf.readableBytes());
-        assertEquals(EnumPlayerPart.BODY, TestHarness.getField(MessageReceiveDamage.class, decoded, "part"));
-        assertEquals(
-            3.5F,
-            ((Float) TestHarness.getField(MessageReceiveDamage.class, decoded, "damageAmount")).floatValue(),
-            0.0001F);
-        assertEquals(
-            1.0F,
-            ((Float) TestHarness.getField(MessageReceiveDamage.class, decoded, "minHealth")).floatValue(),
-            0.0001F);
+        assertEquals(EnumPlayerPart.BODY.id, decoded.getId());
+        assertEquals(6, decoded.getMaxHealth());
+        assertEquals(2.0F, decoded.getAbsorption(), 0.0001F);
+        assertEquals(3.5F, decoded.getCurrentHealth(), 0.0001F);
     }
 
     @Test
-    public void testMessageResyncRoundTrip() {
+    public void testMessageSyncDamageModelRoundTrip() {
         PlayerDamageModel model = PlayerDamageModel.create();
         model.HEAD.damage(1.5F, null, false);
         model.BODY.activeHealer = new PartHealer(18 * 20, 4, new ItemStack(FirstAidItems.BANDAGE, 1));
@@ -150,15 +145,16 @@ public class NetworkAndClientQueueTest {
         model.applyMorphine();
         model.hasTutorial = true;
 
-        MessageResync msg = new MessageResync(model);
+        MessageSyncDamageModel msg = new MessageSyncDamageModel(model, true);
         ByteBuf buf = Unpooled.buffer();
         msg.toBytes(buf);
 
-        MessageResync decoded = new MessageResync();
+        MessageSyncDamageModel decoded = new MessageSyncDamageModel();
         decoded.fromBytes(buf);
         assertEquals(0, buf.readableBytes());
+        assertTrue(decoded.isScaleMaxHealth());
 
-        NBTTagCompound tag = (NBTTagCompound) TestHarness.getField(MessageResync.class, decoded, "playerDamageModel");
+        NBTTagCompound tag = decoded.getPlayerDamageModel();
         PlayerDamageModel restored = PlayerDamageModel.create();
         restored.deserializeNBT(tag);
         assertEquals(2.5F, restored.HEAD.currentHealth, 0.001F);
@@ -169,59 +165,63 @@ public class NetworkAndClientQueueTest {
     }
 
     @Test
-    public void testMessageReceiveConfigurationRoundTripAndValidate() {
-        MessageReceiveConfiguration.validate();
+    public void testMessageConfigurationRoundTrip() {
+        FirstAidConfig.externalHealing.allowNaturalRegeneration = true;
+        FirstAidConfig.externalHealing.allowOtherHealingItems = false;
+        FirstAidConfig.externalHealing.sleepHealPercentage = 0.25D;
+        FirstAidConfig.externalHealing.otherRegenMultiplier = 1.25D;
+        FirstAidConfig.externalHealing.naturalRegenMultiplier = 0.25D;
+        FirstAidConfig.externalHealing.resistanceReductionPercentPerLevel = 15;
 
-        FirstAidConfig.ExternalHealing healCfg = new FirstAidConfig.ExternalHealing();
-        healCfg.allowNaturalRegeneration = true;
-        healCfg.allowOtherHealingItems = false;
-        healCfg.sleepHealing = 3.5F;
-        healCfg.otherRegenMultiplier = 1.25D;
-        healCfg.naturalRegenMultiplier = 0.25D;
+        FirstAidConfig.damageSystem.maxHealthHead = 6;
+        FirstAidConfig.damageSystem.maxHealthBody = 8;
+        FirstAidConfig.damageSystem.causeDeathBody = false;
 
-        FirstAidConfig.DamageSystem dmgCfg = new FirstAidConfig.DamageSystem();
-        dmgCfg.maxHealthHead = 6;
-        dmgCfg.maxHealthLeftArm = 4;
-        dmgCfg.maxHealthLeftLeg = 6;
-        dmgCfg.maxHealthLeftFoot = 4;
-        dmgCfg.maxHealthBody = 8;
-        dmgCfg.maxHealthRightArm = 4;
-        dmgCfg.maxHealthRightLeg = 6;
-        dmgCfg.maxHealthRightFoot = 4;
-        dmgCfg.causeDeathHead = true;
-        dmgCfg.causeDeathBody = false;
+        FirstAidConfig.internalHealing.bandage.totalHeals = 6;
+        FirstAidConfig.internalHealing.bandage.applyTime = 1500;
+        FirstAidConfig.locationalArmor.headArmorMultiplier = 5.0D;
+        FirstAidConfig.enchantmentHandling.armorEnchantmentMode = FirstAidConfig.ArmorEnchantmentMode.GLOBAL_ENCHANTMENTS;
+        FirstAidConfig.vanillaHealthCalculation = FirstAidConfig.VanillaHealthCalculationMode.MIN_CRITICAL;
+        FirstAidConfig.scaleMaxHealth = true;
+        FirstAidConfig.capMaxHealth = false;
+        FirstAidConfig.useFriendlyRandomDistribution = true;
+        FirstAidConfig.hardMode = true;
 
         PlayerDamageModel model = PlayerDamageModel.create();
         model.HEAD.damage(1.0F, null, false);
         model.hasTutorial = true;
 
-        MessageReceiveConfiguration msg = new MessageReceiveConfiguration(model, healCfg, dmgCfg, true, false);
+        MessageConfiguration msg = MessageConfiguration.createFromActiveConfig(model);
         ByteBuf buf = Unpooled.buffer();
         msg.toBytes(buf);
 
-        MessageReceiveConfiguration decoded = new MessageReceiveConfiguration();
+        MessageConfiguration decoded = new MessageConfiguration();
         decoded.fromBytes(buf);
         assertEquals(0, buf.readableBytes());
 
-        FirstAidConfig.ExternalHealing outHeal = (FirstAidConfig.ExternalHealing) TestHarness
-            .getField(MessageReceiveConfiguration.class, decoded, "healingCfg");
-        FirstAidConfig.DamageSystem outDmg = (FirstAidConfig.DamageSystem) TestHarness
-            .getField(MessageReceiveConfiguration.class, decoded, "damageCfg");
-        assertEquals(true, outHeal.allowNaturalRegeneration);
-        assertEquals(false, outHeal.allowOtherHealingItems);
-        assertEquals(3.5F, outHeal.sleepHealing, 0.0001F);
-        assertEquals(1.25D, outHeal.otherRegenMultiplier, 0.0001D);
-        assertEquals(0.25D, outHeal.naturalRegenMultiplier, 0.0001D);
+        assertEquals(true, decoded.getExternalHealing().allowNaturalRegeneration);
+        assertEquals(false, decoded.getExternalHealing().allowOtherHealingItems);
+        assertEquals(0.25D, decoded.getExternalHealing().sleepHealPercentage, 0.0001D);
+        assertEquals(1.25D, decoded.getExternalHealing().otherRegenMultiplier, 0.0001D);
+        assertEquals(0.25D, decoded.getExternalHealing().naturalRegenMultiplier, 0.0001D);
+        assertEquals(15, decoded.getExternalHealing().resistanceReductionPercentPerLevel);
 
-        assertEquals(6, outDmg.maxHealthHead);
-        assertEquals(8, outDmg.maxHealthBody);
-        assertEquals(true, outDmg.causeDeathHead);
-        assertEquals(false, outDmg.causeDeathBody);
-        assertEquals(Boolean.TRUE, TestHarness.getField(MessageReceiveConfiguration.class, decoded, "scaleMaxHealth"));
-        assertEquals(Boolean.FALSE, TestHarness.getField(MessageReceiveConfiguration.class, decoded, "capMaxHealth"));
+        assertEquals(6, decoded.getDamageSystem().maxHealthHead);
+        assertEquals(8, decoded.getDamageSystem().maxHealthBody);
+        assertEquals(false, decoded.getDamageSystem().causeDeathBody);
+        assertEquals(6, decoded.getInternalHealing().bandage.totalHeals);
+        assertEquals(1500, decoded.getInternalHealing().bandage.applyTime);
+        assertEquals(5.0D, decoded.getLocationalArmor().headArmorMultiplier, 0.0001D);
+        assertEquals(
+            FirstAidConfig.ArmorEnchantmentMode.GLOBAL_ENCHANTMENTS,
+            decoded.getEnchantmentHandling().armorEnchantmentMode);
+        assertEquals(FirstAidConfig.VanillaHealthCalculationMode.MIN_CRITICAL, decoded.getVanillaHealthCalculation());
+        assertTrue(decoded.isScaleMaxHealth());
+        assertFalse(decoded.isCapMaxHealth());
+        assertTrue(decoded.isUseFriendlyRandomDistribution());
+        assertTrue(decoded.isHardMode());
 
-        NBTTagCompound outNbt = (NBTTagCompound) TestHarness
-            .getField(MessageReceiveConfiguration.class, decoded, "playerDamageModel");
+        NBTTagCompound outNbt = decoded.getPlayerDamageModel();
         assertNotNull(outNbt);
         assertTrue(outNbt.getBoolean("hasTutorial"));
     }
@@ -286,29 +286,25 @@ public class NetworkAndClientQueueTest {
         assertNotNull("Active healer must be preserved on dimension change", newModel.BODY.activeHealer);
     }
 
-    // --- Bug #9: Client queues MessageReceiveConfiguration model when mc.thePlayer == null ---
+    // --- Bug #9: Client queues MessageConfiguration model when mc.thePlayer == null ---
 
     @Test
     public void testBug09_receiveConfigurationBeforeClientPlayerExistsIsQueuedAndApplied() {
-        // Build server payload: damaged HEAD (2.5F), damaged BODY (3.0F), hasTutorial = true
         PlayerDamageModel serverModel = PlayerDamageModel.create();
         serverModel.HEAD.damage(1.5F, null, false);
         serverModel.BODY.damage(3.0F, null, false);
         serverModel.hasTutorial = true;
-        NBTTagCompound payload = serverModel.serializeNBT();
 
-        FirstAidConfig.DamageSystem serverDmgCfg = new FirstAidConfig.DamageSystem();
-        FirstAidConfig.ExternalHealing serverHealCfg = new FirstAidConfig.ExternalHealing();
+        MessageConfiguration msg = MessageConfiguration.createFromActiveConfig(serverModel);
 
         FirstAid.activeDamageConfig = null;
         FirstAid.activeHealingConfig = null;
 
         // Packet arrives BEFORE mc.thePlayer is constructed (player == null)!
-        ClientConfigurationHandler.handleReceiveConfiguration(payload, serverHealCfg, serverDmgCfg, false, true, null);
+        ClientConfigurationHandler.handleReceiveConfiguration(msg, null);
 
         assertNotNull("activeDamageConfig must be stored when packet arrives", FirstAid.activeDamageConfig);
 
-        // Now mc.thePlayer spawns on the client world and client ticks / flushes pending config
         World clientWorld = TestHarness.createWorld(true);
         TestHarness.TestClientPlayer clientPlayer = TestHarness.createClientPlayer(clientWorld, "EarlyPacketClient");
 
@@ -317,16 +313,8 @@ public class NetworkAndClientQueueTest {
         AbstractPlayerDamageModel applied = PlayerDataManager.getDamageModel(clientPlayer);
         assertNotNull(applied);
         assertFalse("Queued server model must replace temp model", applied.isTemp);
-        assertEquals(
-            "Queued HEAD health from early MessageReceiveConfiguration must be applied once mc.thePlayer appears",
-            2.5F,
-            applied.HEAD.currentHealth,
-            0.001F);
-        assertEquals(
-            "Queued BODY health from early MessageReceiveConfiguration must be applied once mc.thePlayer appears",
-            3.0F,
-            applied.BODY.currentHealth,
-            0.001F);
+        assertEquals(2.5F, applied.HEAD.currentHealth, 0.001F);
+        assertEquals(3.0F, applied.BODY.currentHealth, 0.001F);
         assertTrue("Queued hasTutorial flag must be applied once mc.thePlayer appears", applied.hasTutorial);
     }
 }

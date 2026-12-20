@@ -35,7 +35,9 @@ import ichttt.mods.firstaid.api.debuff.builder.DebuffBuilderFactory;
 import ichttt.mods.firstaid.api.enums.EnumDebuffSlot;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
 import ichttt.mods.firstaid.common.EventHandler;
+import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.apiimpl.FirstAidRegistryImpl;
+import ichttt.mods.firstaid.common.apiimpl.RegistryManager;
 import ichttt.mods.firstaid.common.damagesystem.distribution.RandomDamageDistribution;
 import ichttt.mods.firstaid.common.damagesystem.distribution.StandardDamageDistribution;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
@@ -230,17 +232,32 @@ public class ArmorAndDispatchTest {
             0.001F);
     }
 
-    // --- Bug #12: starve=[BODY], suffocate=ANY_NOKILL, keep EnviroMine mappings ---
+    // --- Bug #12: starve/drown respect 1.12.2 hardMode (false=ANY_NOKILL, true=BODY / BODY+HEAD), keep EnviroMine ---
 
     @Test
     @SuppressWarnings("unchecked")
-    public void testBug12_starveUsesBodyOnlyMatching1112() {
-        IDamageDistribution dist = FirstAidRegistryImpl.INSTANCE.getDamageDistribution(DamageSource.starve);
-        assertTrue("starve must use StandardDamageDistribution", dist instanceof StandardDamageDistribution);
+    public void testBug12_starveAndDrownRespectHardModeFlag() {
+        // hardMode = false (default 1.12.2): both starve and drown use ANY_NOKILL
+        assertSame(
+            "starve must use ANY_NOKILL when hardMode=false (1.12.2 parity)",
+            RandomDamageDistribution.ANY_NOKILL,
+            FirstAidRegistryImpl.INSTANCE.getDamageDistribution(DamageSource.starve));
+        assertSame(
+            "drown must use ANY_NOKILL when hardMode=false (1.12.2 parity)",
+            RandomDamageDistribution.ANY_NOKILL,
+            FirstAidRegistryImpl.INSTANCE.getDamageDistribution(DamageSource.drown));
 
+        // hardMode = true: starve=[BODY], drown=[BODY, HEAD]
+        FirstAidConfig.hardMode = true;
+        RegistryManager.registerDefaults();
+
+        IDamageDistribution starveDist = FirstAidRegistryImpl.INSTANCE.getDamageDistribution(DamageSource.starve);
+        assertTrue(
+            "starve must use StandardDamageDistribution when hardMode=true",
+            starveDist instanceof StandardDamageDistribution);
         List<Pair<Integer, EnumPlayerPart[]>> partList = (List<Pair<Integer, EnumPlayerPart[]>>) TestHarness
-            .getField(StandardDamageDistribution.class, dist, "partList");
-        assertEquals("starve priority table must contain ONLY [BODY] (size 1, matching 1.11.2)", 1, partList.size());
+            .getField(StandardDamageDistribution.class, starveDist, "partList");
+        assertEquals("starve priority table must contain ONLY [BODY] when hardMode=true", 1, partList.size());
         assertEquals(
             Integer.valueOf(EnumPlayerPart.ARMOR_SLOT_CHESTPLATE),
             partList.get(0)
@@ -249,6 +266,11 @@ public class ArmorAndDispatchTest {
             new EnumPlayerPart[] { EnumPlayerPart.BODY },
             partList.get(0)
                 .getRight());
+
+        IDamageDistribution drownDist = FirstAidRegistryImpl.INSTANCE.getDamageDistribution(DamageSource.drown);
+        assertTrue(
+            "drown must use StandardDamageDistribution when hardMode=true",
+            drownDist instanceof StandardDamageDistribution);
     }
 
     @Test

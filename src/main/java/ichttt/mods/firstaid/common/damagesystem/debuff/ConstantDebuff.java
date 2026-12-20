@@ -84,11 +84,11 @@ public class ConstantDebuff extends AbstractDebuff {
                     syncMultiplier(healthPerMax);
                 }
                 if (activeMultiplier != 0) {
-                    player.addPotionEffect(new PotionEffect(effect.id, 240, activeMultiplier - 1, false));
+                    player.addPotionEffect(new PotionEffect(effect.id, 169, activeMultiplier - 1, false));
                 }
             }
             ticks++;
-            if (ticks >= 200) {
+            if (ticks >= 79) {
                 ticks = 0;
             }
         }

@@ -63,9 +63,15 @@ public abstract class AbstractPlayerDamageModel implements Iterable<AbstractDama
 
     public abstract void tick(World world, EntityPlayer player);
 
+    @Deprecated
     public abstract void applyMorphine();
 
+    public abstract void applyMorphine(EntityPlayer player);
+
+    @Deprecated
     public abstract int getMorphineTicks();
+
+    public abstract int getMorphineTicks(@Nullable EntityPlayer player);
 
     public abstract float getCurrentHealth();
 
@@ -76,6 +82,16 @@ public abstract class AbstractPlayerDamageModel implements Iterable<AbstractDama
     public abstract float getAbsorption();
 
     public abstract void setAbsorption(float absorption);
+
+    public abstract void sleepHeal(EntityPlayer player);
+
+    public abstract void revivePlayer(EntityPlayer player);
+
+    public abstract void runScaleLogic(EntityPlayer player);
+
+    public abstract void scheduleResync();
+
+    public abstract boolean hasNoCritical();
 
     public abstract NBTTagCompound serializeNBT();
 

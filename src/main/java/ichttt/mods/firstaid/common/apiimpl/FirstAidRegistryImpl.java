@@ -1,10 +1,17 @@
 package ichttt.mods.firstaid.common.apiimpl;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -15,9 +22,7 @@ import net.minecraft.util.DamageSource;
 
 import org.apache.commons.lang3.tuple.Pair;
 
-import com.google.common.base.Preconditions;
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 
 import ichttt.mods.firstaid.FirstAid;
@@ -28,6 +33,7 @@ import ichttt.mods.firstaid.api.debuff.IDebuff;
 import ichttt.mods.firstaid.api.debuff.builder.IDebuffBuilder;
 import ichttt.mods.firstaid.api.enums.EnumDebuffSlot;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
+import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.damagesystem.debuff.ConstantDebuff;
 import ichttt.mods.firstaid.common.damagesystem.debuff.OnHitDebuff;
 import ichttt.mods.firstaid.common.damagesystem.debuff.SharedDebuff;
@@ -38,195 +44,261 @@ import ichttt.mods.firstaid.common.util.CommonUtils;
 public class FirstAidRegistryImpl extends FirstAidRegistry {
 
     public static final FirstAidRegistryImpl INSTANCE = new FirstAidRegistryImpl();
+    private static final IDebuff[] EMPTY_DEBUFFS = new IDebuff[0];
 
-    private final Map<String, IDamageDistribution> distributionMap = new HashMap<>();
-    private final Map<Item, Pair<Function<ItemStack, AbstractPartHealer>, Integer>> healerMap = new HashMap<>();
-    private final Multimap<EnumDebuffSlot, IDebuff> rawDebuffMap = HashMultimap.create();
-    private ImmutableMap<EnumDebuffSlot, IDebuff[]> bakedDebuffMap;
+    private final Map<String, IDamageDistribution> distributionMap = new HashMap<String, IDamageDistribution>();
+    private final List<Pair<Predicate<DamageSource>, IDamageDistribution>> dynamicDistributions = new ArrayList<Pair<Predicate<DamageSource>, IDamageDistribution>>();
+    private final Map<Item, Pair<Function<ItemStack, AbstractPartHealer>, Function<ItemStack, Integer>>> healerMap = new HashMap<Item, Pair<Function<ItemStack, AbstractPartHealer>, Function<ItemStack, Integer>>>();
+    private final Multimap<EnumDebuffSlot, Supplier<IDebuff>> rawDebuffMap = ArrayListMultimap.create();
+    private Map<EnumDebuffSlot, List<Supplier<IDebuff>>> bakedDebuffMap;
     private boolean registrationAllowed = true;
 
-    public static void setup() {
-        FirstAidRegistry.setImpl(INSTANCE);
-    }
-
     public static void finish() {
-        FirstAidRegistry registryImpl = FirstAidRegistry.getImpl();
-        if (registryImpl == null) {
-            throw new IllegalStateException("FirstAidRegistry implementation has not been set!");
-        }
-        if (registryImpl != INSTANCE) {
-            throw new IllegalStateException(
-                "Unexpected FirstAidRegistry implementation: " + registryImpl.getClass()
-                    .getName());
-        }
-        INSTANCE.buildDebuffs(true);
+        INSTANCE.finalizeRegistry();
     }
 
-    private void buildDebuffs(boolean finalizeRegistry) {
+    private void finalizeRegistry() {
         if (!registrationAllowed) {
             return;
         }
-        if (finalizeRegistry) {
-            FirstAid.LOG.info("Finalizing FirstAid registry");
-            registrationAllowed = false;
+        if (FirstAidRegistry.getImpl() != INSTANCE) {
+            FirstAid.LOG.warn(
+                "FirstAidRegistry implementation was replaced with {}; skipping internal finalization checks.",
+                FirstAidRegistry.getImpl());
         }
-        this.bakedDebuffMap = ImmutableMap.<EnumDebuffSlot, IDebuff[]>builder()
-            .put(
-                EnumDebuffSlot.HEAD,
-                rawDebuffMap.get(EnumDebuffSlot.HEAD)
-                    .toArray(new IDebuff[0]))
-            .put(
-                EnumDebuffSlot.BODY,
-                rawDebuffMap.get(EnumDebuffSlot.BODY)
-                    .toArray(new IDebuff[0]))
-            .put(
-                EnumDebuffSlot.ARMS,
-                rawDebuffMap.get(EnumDebuffSlot.ARMS)
-                    .toArray(new IDebuff[0]))
-            .put(
-                EnumDebuffSlot.LEGS_AND_FEET,
-                rawDebuffMap.get(EnumDebuffSlot.LEGS_AND_FEET)
-                    .toArray(new IDebuff[0]))
-            .build();
-
-        if (finalizeRegistry) {
-            rawDebuffMap.clear();
+        registrationAllowed = false;
+        Map<EnumDebuffSlot, List<Supplier<IDebuff>>> baked = new EnumMap<EnumDebuffSlot, List<Supplier<IDebuff>>>(
+            EnumDebuffSlot.class);
+        for (EnumDebuffSlot slot : EnumDebuffSlot.values()) {
+            Collection<Supplier<IDebuff>> suppliers = rawDebuffMap.get(slot);
+            if (suppliers == null || suppliers.isEmpty()) {
+                baked.put(slot, Collections.<Supplier<IDebuff>>emptyList());
+            } else {
+                baked.put(slot, new ArrayList<Supplier<IDebuff>>(suppliers));
+            }
+        }
+        bakedDebuffMap = baked;
+        if (FirstAidConfig.debug) {
+            FirstAid.LOG.info(
+                "Finalized FirstAidRegistry: {} static distributions, {} dynamic distributions, {} healing items.",
+                distributionMap.size(),
+                dynamicDistributions.size(),
+                healerMap.size());
         }
     }
 
+    private void verifyRegistrationAllowed() {
+        if (!registrationAllowed) {
+            throw new IllegalStateException("FirstAidRegistry is already finalized; registration is closed.");
+        }
+    }
+
+    public void registerDistributionStatic(@Nonnull String damageType, @Nonnull IDamageDistribution distribution) {
+        verifyRegistrationAllowed();
+        Objects.requireNonNull(damageType, "damageType cannot be null");
+        Objects.requireNonNull(distribution, "distribution cannot be null");
+        if (distributionMap.containsKey(damageType)) {
+            FirstAid.LOG.info(
+                "Damage distribution for {} is being overridden by mod {}",
+                damageType,
+                CommonUtils.getActiveModidSafe());
+        }
+        distributionMap.put(damageType, distribution);
+    }
+
+    public void registerDistributionDynamic(@Nonnull Predicate<DamageSource> matcher,
+        @Nonnull IDamageDistribution distribution) {
+        verifyRegistrationAllowed();
+        Objects.requireNonNull(matcher, "matcher cannot be null");
+        Objects.requireNonNull(distribution, "distribution cannot be null");
+        dynamicDistributions.add(Pair.of(matcher, distribution));
+    }
+
     @Override
+    @Deprecated
     public void bindDamageSourceStandard(@Nonnull String damageType,
         @Nonnull List<Pair<Integer, EnumPlayerPart[]>> priorityTable) {
-        if (distributionMap.containsKey(damageType)) {
-            FirstAid.LOG.info("Damage distribution override detected for source {}", damageType);
-        }
-        distributionMap.put(damageType, new StandardDamageDistribution(priorityTable));
+        registerDistributionStatic(damageType, new StandardDamageDistribution(priorityTable, false, true));
     }
 
     @Override
+    @Deprecated
     public void bindDamageSourceRandom(@Nonnull String damageType, boolean nearestFirst, boolean tryNoKill) {
+        IDamageDistribution distribution;
         if (nearestFirst) {
-            if (!tryNoKill) {
-                distributionMap.remove(damageType);
-            } else {
-                distributionMap.put(damageType, RandomDamageDistribution.NEAREST_NOKILL);
-            }
+            distribution = tryNoKill ? RandomDamageDistribution.NEAREST_NOKILL : RandomDamageDistribution.NEAREST_KILL;
         } else {
-            distributionMap
-                .put(damageType, tryNoKill ? RandomDamageDistribution.ANY_NOKILL : RandomDamageDistribution.ANY_KILL);
+            distribution = tryNoKill ? RandomDamageDistribution.ANY_NOKILL : RandomDamageDistribution.ANY_KILL;
         }
+        registerDistributionStatic(damageType, distribution);
     }
 
     @Override
+    @Deprecated
     public void bindDamageSourceCustom(@Nonnull String damageType, @Nonnull IDamageDistribution distributionTable) {
-        distributionMap.put(damageType, distributionTable);
+        registerDistributionStatic(damageType, distributionTable);
     }
 
     @Override
-    public void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull IDebuffBuilder abstractBuilder) {
-        DebuffBuilder builder;
-        try {
-            builder = (DebuffBuilder) abstractBuilder;
-        } catch (ClassCastException e) {
+    public void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull IDebuffBuilder builder) {
+        verifyRegistrationAllowed();
+        Objects.requireNonNull(slot, "slot cannot be null");
+        Objects.requireNonNull(builder, "builder cannot be null");
+        if (!(builder instanceof DebuffBuilder)) {
             throw new IllegalArgumentException(
-                "Builder must be an instance of DebuffBuilder obtained via DebuffBuilderFactory!",
-                e);
+                "Unsupported IDebuffBuilder implementation: " + builder.getClass()
+                    .getName());
         }
-        FirstAid.LOG.debug(
-            "Building debuff from mod {} for slot {} with potion {}, type = {}",
-            CommonUtils.getActiveModidSafe(),
-            slot,
-            builder.potionName,
-            builder.isOnHit ? "OnHit" : "Constant");
-        BooleanSupplier isEnabled = builder.isEnabledSupplier != null ? builder.isEnabledSupplier : () -> true;
-        Preconditions.checkArgument(!builder.map.isEmpty(), "Cannot register debuff with empty condition map");
-
-        IDebuff debuff;
-        if (builder.isOnHit) {
-            debuff = new OnHitDebuff(builder.potionName, builder.map, isEnabled, builder.soundName);
+        final DebuffBuilder impl = (DebuffBuilder) builder;
+        if (impl.map.isEmpty()) {
+            throw new IllegalArgumentException("Debuff map cannot be empty for potion " + impl.potionName);
+        }
+        final BooleanSupplier condition = impl.isEnabledSupplier != null ? impl.isEnabledSupplier : () -> true;
+        Supplier<IDebuff> supplier;
+        if (impl.isOnHit) {
+            supplier = () -> new OnHitDebuff(impl.potionName, impl.map, condition, impl.soundName);
         } else {
-            Preconditions.checkArgument(builder.soundName == null, "Constant debuff cannot have a sound effect");
-            debuff = new ConstantDebuff(builder.potionName, builder.map, isEnabled);
+            if (impl.soundName != null) {
+                throw new IllegalArgumentException(
+                    "Tried to register sound effect " + impl.soundName
+                        + " on constant debuff for potion "
+                        + impl.potionName);
+            }
+            supplier = () -> new ConstantDebuff(impl.potionName, impl.map, condition);
         }
-        registerDebuff(slot, debuff);
+        registerDebuff(slot, supplier);
     }
 
     @Override
-    public void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull IDebuff debuff) {
-        if (!registrationAllowed) {
-            throw new IllegalStateException("Debuff registration must take place before postInit finishes");
+    public void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull final Supplier<IDebuff> debuffSupplier) {
+        verifyRegistrationAllowed();
+        Objects.requireNonNull(slot, "slot cannot be null");
+        Objects.requireNonNull(debuffSupplier, "debuffSupplier cannot be null");
+        if (slot.playerParts.length > 1) {
+            rawDebuffMap.put(slot, () -> {
+                IDebuff created = debuffSupplier.get();
+                return created instanceof SharedDebuff ? created : new SharedDebuff(created, slot);
+            });
+        } else {
+            rawDebuffMap.put(slot, debuffSupplier);
         }
-        if (slot.playerParts.length > 1 && !(debuff instanceof SharedDebuff)) {
-            debuff = new SharedDebuff(debuff, slot);
-        }
-        rawDebuffMap.put(slot, debuff);
+    }
+
+    @Override
+    @Deprecated
+    public void registerDebuff(@Nonnull EnumDebuffSlot slot, @Nonnull final IDebuff debuff) {
+        Objects.requireNonNull(debuff, "debuff cannot be null");
+        registerDebuff(slot, (Supplier<IDebuff>) () -> debuff.copy());
     }
 
     @Override
     public void registerHealingType(@Nonnull Item item, @Nonnull Function<ItemStack, AbstractPartHealer> factory,
-        int applyTime) {
+        @Nonnull Function<ItemStack, Integer> applyTime) {
+        Objects.requireNonNull(item, "item cannot be null");
+        Objects.requireNonNull(factory, "factory cannot be null");
+        Objects.requireNonNull(applyTime, "applyTime cannot be null");
         if (healerMap.containsKey(item)) {
-            FirstAid.LOG.info("Healing type override detected for item {}", item.getUnlocalizedName());
+            FirstAid.LOG.info(
+                "Healing type override detected for item {} by mod {}",
+                item.getUnlocalizedName(),
+                CommonUtils.getActiveModidSafe());
         }
         healerMap.put(item, Pair.of(factory, applyTime));
     }
 
-    @Nullable
     @Override
-    public AbstractPartHealer getPartHealer(@Nullable ItemStack stack) {
-        if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
-            return null;
-        }
-        Pair<Function<ItemStack, AbstractPartHealer>, Integer> pair = healerMap.get(stack.getItem());
-        if (pair != null) {
-            return pair.getLeft()
-                .apply(stack);
-        }
-        return null;
+    @Deprecated
+    public void registerHealingType(@Nonnull Item item, @Nonnull Function<ItemStack, AbstractPartHealer> factory,
+        final int applyTime) {
+        registerHealingType(item, factory, (Function<ItemStack, Integer>) stack -> Integer.valueOf(applyTime));
     }
 
-    @Nullable
     @Override
+    @Nullable
+    public AbstractPartHealer getPartHealer(@Nullable ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return null;
+        }
+        Pair<Function<ItemStack, AbstractPartHealer>, Function<ItemStack, Integer>> pair = healerMap
+            .get(stack.getItem());
+        return pair == null ? null
+            : pair.getLeft()
+                .apply(stack);
+    }
+
+    @Override
+    @Nullable
+    public Integer getPartHealingTime(@Nullable ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return null;
+        }
+        Pair<Function<ItemStack, AbstractPartHealer>, Function<ItemStack, Integer>> pair = healerMap
+            .get(stack.getItem());
+        return pair == null ? null
+            : pair.getRight()
+                .apply(stack);
+    }
+
+    @Override
+    @Nullable
+    @Deprecated
     public Integer getPartHealingTime(@Nullable Item item) {
         if (item == null) {
             return null;
         }
-        Pair<Function<ItemStack, AbstractPartHealer>, Integer> pair = healerMap.get(item);
-        return pair != null ? pair.getRight() : null;
+        return getPartHealingTime(new ItemStack(item, 1));
     }
 
+    @Override
     @Nullable
-    public IDamageDistribution getExplicitDamageDistribution(@Nullable DamageSource source) {
-        if (source == null || source.damageType == null) {
+    public IDamageDistribution getDamageDistributionForSource(@Nullable DamageSource source) {
+        if (source == null) {
             return null;
         }
-        return distributionMap.get(source.damageType);
+        if (source.damageType != null) {
+            IDamageDistribution staticDist = distributionMap.get(source.damageType);
+            if (staticDist != null) {
+                return staticDist;
+            }
+        }
+        for (Pair<Predicate<DamageSource>, IDamageDistribution> pair : dynamicDistributions) {
+            try {
+                if (pair.getLeft()
+                    .test(source)) {
+                    return pair.getRight();
+                }
+            } catch (Exception e) {
+                FirstAid.LOG.warn("Dynamic damage distribution matcher threw exception for {}", source.damageType, e);
+            }
+        }
+        return null;
     }
 
-    @Nonnull
     @Override
+    @Nonnull
+    @Deprecated
     public IDamageDistribution getDamageDistribution(@Nullable DamageSource source) {
-        IDamageDistribution distribution = getExplicitDamageDistribution(source);
-        if (distribution == null) {
-            return RandomDamageDistribution.NEAREST_KILL;
-        }
-        return distribution;
+        IDamageDistribution dist = getDamageDistributionForSource(source);
+        return dist != null ? dist : RandomDamageDistribution.getDefault();
     }
 
-    @Nonnull
+    public boolean hasExplicitDamageDistribution(@Nullable DamageSource source) {
+        return getDamageDistributionForSource(source) != null;
+    }
+
     @Override
+    @Nonnull
     public IDebuff[] getDebuffs(@Nonnull EnumDebuffSlot slot) {
-        if (bakedDebuffMap == null || registrationAllowed) {
-            buildDebuffs(false);
+        Collection<Supplier<IDebuff>> suppliers = bakedDebuffMap != null ? bakedDebuffMap.get(slot)
+            : rawDebuffMap.get(slot);
+        if (suppliers == null || suppliers.isEmpty()) {
+            return EMPTY_DEBUFFS;
         }
-        IDebuff[] debuffs = bakedDebuffMap.get(slot);
-        if (debuffs == null || debuffs.length == 0) {
-            return new IDebuff[0];
+        IDebuff[] result = new IDebuff[suppliers.size()];
+        int i = 0;
+        for (Supplier<IDebuff> supplier : suppliers) {
+            result[i++] = supplier.get();
         }
-        IDebuff[] copies = new IDebuff[debuffs.length];
-        for (int i = 0; i < debuffs.length; i++) {
-            copies[i] = debuffs[i].copy();
-        }
-        return copies;
+        return result;
     }
 }

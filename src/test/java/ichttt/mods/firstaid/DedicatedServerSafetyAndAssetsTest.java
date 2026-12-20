@@ -33,8 +33,7 @@ public class DedicatedServerSafetyAndAssetsTest {
 
     private static final Path MAIN_JAVA_ROOT = Paths.get("src/main/java");
     private static final Path MAIN_RES_ROOT = Paths.get("src/main/resources");
-    private static final Path REF_EN_US = Paths
-        .get("ref/FirstAid-1.11.2/src/main/resources/assets/firstaid/lang/en_us.lang");
+    private static final Path REF_EN_US = Paths.get("ref1.12.2/src/main/resources/assets/firstaid/lang/en_us.lang");
 
     private static final String[] FORBIDDEN_SERVER_TOKENS = new String[] { "net.minecraft.client.", "org.lwjgl.",
         "GuiScreen", "KeyBinding", "Minecraft.getMinecraft()", "net.minecraftforge.client." };
@@ -101,10 +100,14 @@ public class DedicatedServerSafetyAndAssetsTest {
         Path enUs = MAIN_RES_ROOT.resolve("assets/firstaid/lang/en_US.lang");
         Path deDe = MAIN_RES_ROOT.resolve("assets/firstaid/lang/de_DE.lang");
         Path zhCn = MAIN_RES_ROOT.resolve("assets/firstaid/lang/zh_CN.lang");
+        Path frFr = MAIN_RES_ROOT.resolve("assets/firstaid/lang/fr_FR.lang");
+        Path ruRu = MAIN_RES_ROOT.resolve("assets/firstaid/lang/ru_RU.lang");
 
         assertTrue("en_US.lang must exist", Files.isRegularFile(enUs));
         assertTrue("de_DE.lang must exist", Files.isRegularFile(deDe));
         assertTrue("zh_CN.lang must exist", Files.isRegularFile(zhCn));
+        assertTrue("fr_FR.lang must exist", Files.isRegularFile(frFr));
+        assertTrue("ru_RU.lang must exist", Files.isRegularFile(ruRu));
 
         Map<String, String> entries = parseLangFile(enUs);
         assertFalse("en_US.lang must not be empty", entries.isEmpty());
@@ -212,8 +215,9 @@ public class DedicatedServerSafetyAndAssetsTest {
     @Test
     public void testAllRequiredTexturesExistAndAreValidPngs() throws IOException {
         String[] requiredTextures = new String[] { "assets/firstaid/textures/gui/show_wounds.png",
-            "assets/firstaid/textures/items/bandage.png", "assets/firstaid/textures/items/plaster.png",
-            "assets/firstaid/textures/items/morphine.png" };
+            "assets/firstaid/textures/gui/simple_health.png", "assets/firstaid/textures/gui/simple_health_old.png",
+            "assets/firstaid/logo.png", "assets/firstaid/textures/items/bandage.png",
+            "assets/firstaid/textures/items/plaster.png", "assets/firstaid/textures/items/morphine.png" };
         byte[] pngMagic = new byte[] { (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
 
         for (String rel : requiredTextures) {

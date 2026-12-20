@@ -39,7 +39,7 @@ import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 import ichttt.mods.firstaid.common.items.FirstAidItems;
 import ichttt.mods.firstaid.common.network.MessageApplyAbsorption;
 import ichttt.mods.firstaid.common.network.MessageApplyHealingItem;
-import ichttt.mods.firstaid.common.network.MessageResync;
+import ichttt.mods.firstaid.common.network.MessageSyncDamageModel;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 
@@ -171,21 +171,20 @@ public class CriticalAndHighRegressionTest {
         assertSame(healingItem, reloaded.HEAD.activeHealer.stack.getItem());
         assertTrue(reloaded.HEAD.activeHealer.stack.stackSize >= 1);
 
-        // Verify MessageResync wire round-trip survival
-        List<MessageResync> resyncPackets = TestHarness.NETWORK.getSentOfType(MessageResync.class);
-        assertFalse("Server must send MessageResync after applying healing item", resyncPackets.isEmpty());
-        MessageResync sent = resyncPackets.get(resyncPackets.size() - 1);
+        // Verify MessageSyncDamageModel wire round-trip survival
+        List<MessageSyncDamageModel> resyncPackets = TestHarness.NETWORK.getSentOfType(MessageSyncDamageModel.class);
+        assertFalse("Server must send MessageSyncDamageModel after applying healing item", resyncPackets.isEmpty());
+        MessageSyncDamageModel sent = resyncPackets.get(resyncPackets.size() - 1);
         ByteBuf buf = Unpooled.buffer();
         sent.toBytes(buf);
-        MessageResync decoded = new MessageResync();
+        MessageSyncDamageModel decoded = new MessageSyncDamageModel();
         decoded.fromBytes(buf);
         assertEquals(0, buf.readableBytes());
 
-        NBTTagCompound resyncNbt = (NBTTagCompound) TestHarness
-            .getField(MessageResync.class, decoded, "playerDamageModel");
+        NBTTagCompound resyncNbt = decoded.getPlayerDamageModel();
         PlayerDamageModel clientModel = PlayerDamageModel.create();
         clientModel.deserializeNBT(resyncNbt);
-        assertNotNull("activeHealer must survive MessageResync round-trip", clientModel.HEAD.activeHealer);
+        assertNotNull("activeHealer must survive MessageSyncDamageModel round-trip", clientModel.HEAD.activeHealer);
         assertEquals(expectedMaxHeal, clientModel.HEAD.activeHealer.maxHeal);
     }
 

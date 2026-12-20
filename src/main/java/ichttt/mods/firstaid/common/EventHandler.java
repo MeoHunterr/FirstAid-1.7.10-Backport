@@ -1,11 +1,16 @@
 package ichttt.mods.firstaid.common;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.util.DamageSource;
 import net.minecraft.util.FoodStats;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.EntityEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -13,6 +18,8 @@ import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.world.WorldEvent;
+
+import org.apache.commons.lang3.tuple.Pair;
 
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -25,25 +32,30 @@ import ichttt.mods.firstaid.api.IDamageDistribution;
 import ichttt.mods.firstaid.api.damagesystem.AbstractDamageablePart;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.common.apiimpl.FirstAidRegistryImpl;
+import ichttt.mods.firstaid.common.damagesystem.PlayerDamageModel;
+import ichttt.mods.firstaid.common.damagesystem.distribution.DamageDistribution;
 import ichttt.mods.firstaid.common.damagesystem.distribution.HealthDistribution;
-import ichttt.mods.firstaid.common.damagesystem.distribution.PreferredDamageDistribution;
 import ichttt.mods.firstaid.common.damagesystem.distribution.RandomDamageDistribution;
+import ichttt.mods.firstaid.common.damagesystem.distribution.StandardDamageDistribution;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDamageModelProperties;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
-import ichttt.mods.firstaid.common.network.MessageReceiveConfiguration;
-import ichttt.mods.firstaid.common.network.MessageResync;
-import ichttt.mods.firstaid.common.util.ArmorUtils;
+import ichttt.mods.firstaid.common.network.MessageConfiguration;
+import ichttt.mods.firstaid.common.network.MessageSyncDamageModel;
 import ichttt.mods.firstaid.common.util.CommonUtils;
-import ichttt.mods.firstaid.common.util.ProjectileHelper;
+import ichttt.mods.firstaid.common.util.PlayerSizeHelper;
 
 public class EventHandler {
 
     public static final EventHandler INSTANCE = new EventHandler();
 
+    private final Set<String> pendingDeathRespawns = Collections
+        .newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingHurt(LivingHurtEvent event) {
         EntityLivingBase entity = event.entityLiving;
-        if (entity == null || entity.worldObj.isRemote
+        if (entity == null || entity.worldObj == null
+            || entity.worldObj.isRemote
             || !(entity instanceof EntityPlayer)
             || entity instanceof FakePlayer) {
             return;
@@ -57,6 +69,12 @@ public class EventHandler {
         }
 
         float amountToDamage = event.ammount;
+        if (Float.isNaN(amountToDamage)) {
+            FirstAid.LOG
+                .warn("Received NaN damage from source {}; canceling to protect player health", source.damageType);
+            event.setCanceled(true);
+            return;
+        }
         if (amountToDamage <= 0F) {
             return;
         }
@@ -66,57 +84,59 @@ public class EventHandler {
             return;
         }
 
-        boolean isKillCommand = amountToDamage >= 3.4028235E37F;
+        boolean isKillCommand = Float.isInfinite(amountToDamage) || amountToDamage >= 3.4028235E37F;
         if (isKillCommand) {
             for (AbstractDamageablePart part : damageModel) {
                 part.currentHealth = 0F;
                 part.setAbsorption(0F);
             }
-            if (player instanceof EntityPlayerMP) {
-                FirstAid.NETWORKING.sendTo(new MessageResync(damageModel), (EntityPlayerMP) player);
+            if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
+                FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, false), (EntityPlayerMP) player);
             }
             event.setCanceled(true);
             CommonUtils.killPlayer(player, source);
             return;
         }
 
-        amountToDamage = ArmorUtils.applyGlobalPotionModifiers(player, source, amountToDamage);
-        if (amountToDamage != 0.0F) {
-            player.addExhaustion(source.getHungerDamage());
-            float currentHealth = player.getHealth();
-            player.func_110142_aN()
-                .func_94547_a(source, currentHealth, amountToDamage);
-        }
-
         boolean addStat = amountToDamage < 3.4028235E37F;
-        IDamageDistribution damageDistribution = FirstAidRegistryImpl.INSTANCE.getExplicitDamageDistribution(source);
+
+        // 1. Check explicit static/dynamic registry binding FIRST (preserves Bug #11)
+        IDamageDistribution damageDistribution = FirstAidRegistryImpl.INSTANCE.getDamageDistributionForSource(source);
+
+        // 2. Projectile ray-trace locational hit detection (PlayerSizeHelper)
         if (damageDistribution == null && source.isProjectile() && source.getSourceOfDamage() != null) {
-            Integer hitSlot = ProjectileHelper.getPartByPosition(source.getSourceOfDamage(), player);
+            Integer hitSlot = PlayerSizeHelper.getSlotTypeForProjectileHit(source.getSourceOfDamage(), player);
             if (hitSlot != null) {
-                damageDistribution = new PreferredDamageDistribution(hitSlot.intValue());
+                damageDistribution = new StandardDamageDistribution(
+                    Collections.singletonList(Pair.of(hitSlot, CommonUtils.getPartArrayForSlot(hitSlot.intValue()))),
+                    false,
+                    true);
             }
         }
+
+        // 3. Mob melee height-based locational distribution
         if (damageDistribution == null) {
-            damageDistribution = FirstAidRegistryImpl.INSTANCE.getDamageDistribution(source);
+            damageDistribution = PlayerSizeHelper.getMeleeDistribution(player, source);
         }
 
-        float left = damageDistribution.distributeDamage(amountToDamage, player, source, addStat);
-        if (left > 0F) {
-            RandomDamageDistribution.NEAREST_KILL.distributeDamage(left, player, source, addStat);
+        // 4. Default random fallback
+        if (damageDistribution == null) {
+            damageDistribution = RandomDamageDistribution.getDefault();
         }
+
+        DamageDistribution
+            .handleDamageTaken(damageDistribution, damageModel, amountToDamage, player, source, addStat, true);
 
         event.setCanceled(true);
-        if (damageModel.isDead(player)) {
-            CommonUtils.killPlayer(player, source);
-        } else {
-            float currentTotal = damageModel.getCurrentHealth();
-            int maxTotal = damageModel.getCurrentMaxHealth();
-            if (maxTotal > 0) {
-                float scaledHealth = (currentTotal / (float) maxTotal) * player.getMaxHealth();
-                if (!Float.isNaN(scaledHealth) && !Float.isInfinite(scaledHealth)) {
-                    float minAlive = Math.min(0.01F, player.getMaxHealth());
-                    player.setHealth(Math.max(minAlive, Math.min(player.getMaxHealth(), scaledHealth)));
-                }
+        if (!damageModel.isDead(player)) {
+            float scaledHealth = damageModel instanceof PlayerDamageModel
+                ? ((PlayerDamageModel) damageModel).calculateNewCurrentHealth(player)
+                : (damageModel.getCurrentHealth() / Math.max(1F, (float) damageModel.getCurrentMaxHealth()))
+                    * player.getMaxHealth();
+            if (!Float.isNaN(scaledHealth) && !Float.isInfinite(scaledHealth)) {
+                float minAlive = Math.min(0.01F, player.getMaxHealth());
+                PlayerDamageModel
+                    .setVanillaHealth(player, Math.max(minAlive, Math.min(player.getMaxHealth(), scaledHealth)));
             }
         }
     }
@@ -124,9 +144,13 @@ public class EventHandler {
     @SubscribeEvent(priority = EventPriority.LOW)
     public void onLivingHeal(LivingHealEvent event) {
         EntityLivingBase entity = event.entityLiving;
-        if (entity == null || entity.worldObj.isRemote
+        if (entity == null || entity.worldObj == null
             || !(entity instanceof EntityPlayer)
             || entity instanceof FakePlayer) {
+            return;
+        }
+        event.setCanceled(true);
+        if (entity.worldObj.isRemote) {
             return;
         }
         EntityPlayer player = (EntityPlayer) entity;
@@ -135,13 +159,12 @@ public class EventHandler {
             return;
         }
 
-        event.setCanceled(true);
         if (FirstAid.activeHealingConfig == null || !FirstAid.activeHealingConfig.allowOtherHealingItems) {
             return;
         }
 
         float amount = event.amount;
-        if (amount <= 0F) {
+        if (Float.isNaN(amount) || Float.isInfinite(amount) || amount <= 0F) {
             return;
         }
 
@@ -175,6 +198,7 @@ public class EventHandler {
     public void onLivingDeath(LivingDeathEvent event) {
         EntityLivingBase entityLiving = event.entityLiving;
         if (entityLiving instanceof EntityPlayer && !(entityLiving instanceof FakePlayer)
+            && entityLiving.worldObj != null
             && !entityLiving.worldObj.isRemote) {
             PlayerDataManager.clearPlayer((EntityPlayer) entityLiving);
         }
@@ -187,6 +211,7 @@ public class EventHandler {
             if (PlayerDamageModelProperties.get(player) == null) {
                 PlayerDamageModelProperties.register(player);
             }
+            DataWatcherWrapper.attachIfEnabled(player);
         }
     }
 
@@ -204,6 +229,12 @@ public class EventHandler {
             newProps = PlayerDamageModelProperties.register(event.entityPlayer);
         }
         newProps.copyFrom(oldProps, event.wasDeath);
+        String playerName = event.entityPlayer.getCommandSenderName();
+        if (event.wasDeath) {
+            pendingDeathRespawns.add(playerName);
+        } else {
+            pendingDeathRespawns.remove(playerName);
+        }
     }
 
     @SubscribeEvent
@@ -211,6 +242,26 @@ public class EventHandler {
         if (event.phase == TickEvent.Phase.END && CommonUtils.isSurvivalOrAdventure(event.player)
             && !(event.player instanceof FakePlayer)) {
             PlayerDataManager.tickPlayer(event.player);
+        }
+    }
+
+    @SubscribeEvent
+    public void onWorldTick(TickEvent.WorldTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && event.world instanceof WorldServer && !event.world.isRemote) {
+            WorldServer world = (WorldServer) event.world;
+            if (world.areAllPlayersAsleep()) {
+                for (Object obj : world.playerEntities) {
+                    if (obj instanceof EntityPlayer && !(obj instanceof FakePlayer)) {
+                        EntityPlayer player = (EntityPlayer) obj;
+                        if (player.isPlayerFullyAsleep()) {
+                            AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
+                            if (damageModel != null) {
+                                damageModel.sleepHeal(player);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -228,14 +279,7 @@ public class EventHandler {
             }
             FirstAid.LOG
                 .debug("Sending FirstAid configuration and damage model to {}", playerMP.getCommandSenderName());
-            FirstAid.NETWORKING.sendTo(
-                new MessageReceiveConfiguration(
-                    damageModel,
-                    FirstAidConfig.externalHealing,
-                    FirstAidConfig.damageSystem,
-                    FirstAidConfig.scaleMaxHealth,
-                    FirstAidConfig.capMaxHealth),
-                playerMP);
+            FirstAid.NETWORKING.sendTo(MessageConfiguration.createFromActiveConfig(damageModel), playerMP);
         }
     }
 
@@ -245,7 +289,17 @@ public class EventHandler {
             EntityPlayerMP playerMP = (EntityPlayerMP) event.player;
             AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(playerMP);
             if (damageModel != null) {
-                FirstAid.NETWORKING.sendTo(new MessageResync(damageModel), playerMP);
+                damageModel.runScaleLogic(playerMP);
+                boolean wasDeath = pendingDeathRespawns.remove(playerMP.getCommandSenderName());
+                if (wasDeath) {
+                    for (AbstractDamageablePart part : damageModel) {
+                        part.heal(part.getMaxHealth(), playerMP, false);
+                    }
+                }
+                damageModel.scheduleResync();
+                if (playerMP.playerNetServerHandler != null) {
+                    FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, true), playerMP);
+                }
             }
         }
     }
@@ -255,8 +309,8 @@ public class EventHandler {
         if (event.player != null && !event.player.worldObj.isRemote && event.player instanceof EntityPlayerMP) {
             EntityPlayerMP playerMP = (EntityPlayerMP) event.player;
             AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(playerMP);
-            if (damageModel != null) {
-                FirstAid.NETWORKING.sendTo(new MessageResync(damageModel), playerMP);
+            if (damageModel != null && playerMP.playerNetServerHandler != null) {
+                FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, true), playerMP);
             }
         }
     }

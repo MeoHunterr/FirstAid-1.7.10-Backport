@@ -3,19 +3,26 @@ package ichttt.mods.firstaid.common;
 import java.io.File;
 
 import net.minecraftforge.common.config.Configuration;
+import net.minecraftforge.common.config.Property;
 
 public class FirstAidConfig {
 
     public static final String CATEGORY_GENERAL = Configuration.CATEGORY_GENERAL;
     public static final String CATEGORY_DAMAGE_SYSTEM = "damagesystem";
+    public static final String CATEGORY_INTERNAL_HEALING = "internalhealing";
     public static final String CATEGORY_EXTERNAL_HEALING = "externalhealing";
+    public static final String CATEGORY_LOCATIONAL_ARMOR = "locationalarmor";
+    public static final String CATEGORY_ENCHANTMENT_HANDLING = "enchantmenthandling";
     public static final String CATEGORY_DEBUFFS = "debuffs";
     public static final String CATEGORY_OVERLAY = "overlay";
 
     public static Configuration configuration;
 
     public static final DamageSystem damageSystem = new DamageSystem();
+    public static final InternalHealing internalHealing = new InternalHealing();
     public static final ExternalHealing externalHealing = new ExternalHealing();
+    public static final LocationalArmor locationalArmor = new LocationalArmor();
+    public static final EnchantmentHandling enchantmentHandling = new EnchantmentHandling();
     public static final Debuffs debuffs = new Debuffs();
     public static final Overlay overlay = new Overlay();
 
@@ -23,6 +30,12 @@ public class FirstAidConfig {
     public static boolean enableLowHealthHeartbeat = false;
     public static boolean scaleMaxHealth = false;
     public static boolean capMaxHealth = true;
+    public static boolean watchSetHealth = true;
+    public static boolean hardMode = false;
+    public static VanillaHealthCalculationMode vanillaHealthCalculation = VanillaHealthCalculationMode.AVERAGE_ALL;
+    public static boolean useFriendlyRandomDistribution = false;
+    public static boolean debug = false;
+    public static int morphinePotionId = -1;
 
     public static void synchronizeConfiguration(File configFile) {
         if (configuration == null) {
@@ -46,37 +59,103 @@ public class FirstAidConfig {
     }
 
     private static void loadValues() {
-        configuration.addCustomCategoryComment(
+        configuration.setCategoryComment(
             CATEGORY_DAMAGE_SYSTEM,
             "Settings regarding the max health and lethality of the body parts. 2 = 1 heart");
-        configuration.addCustomCategoryComment(
+        configuration.setCategoryLanguageKey(CATEGORY_DAMAGE_SYSTEM, "firstaid.config.damagesystem");
+
+        configuration.setCategoryComment(
+            CATEGORY_INTERNAL_HEALING,
+            "Settings regarding the internal healing system (bandage and plaster)");
+        configuration.setCategoryLanguageKey(CATEGORY_INTERNAL_HEALING, "firstaid.config.internalhealing");
+
+        configuration.setCategoryComment(
             CATEGORY_EXTERNAL_HEALING,
             "Settings regarding external healing systems (like vanilla potions, sleeping, or natural regeneration)");
+        configuration.setCategoryLanguageKey(CATEGORY_EXTERNAL_HEALING, "firstaid.config.externalhealing");
+
         configuration
-            .addCustomCategoryComment(CATEGORY_DEBUFFS, "Enable/Disable specific debuffs on specific body parts");
-        configuration.addCustomCategoryComment(CATEGORY_OVERLAY, "Settings regarding the health overlay when ingame");
+            .setCategoryComment(CATEGORY_LOCATIONAL_ARMOR, "Specify how the locational armor values are calculated");
+        configuration.setCategoryLanguageKey(CATEGORY_LOCATIONAL_ARMOR, "firstaid.config.locationalarmor");
+
+        configuration
+            .setCategoryComment(CATEGORY_ENCHANTMENT_HANDLING, "Specify how armor enchantments are calculated");
+        configuration.setCategoryLanguageKey(CATEGORY_ENCHANTMENT_HANDLING, "firstaid.config.enchantmenthandling");
+
+        configuration.setCategoryComment(CATEGORY_DEBUFFS, "Enable/Disable specific debuffs on specific body parts");
+        configuration.setCategoryLanguageKey(CATEGORY_DEBUFFS, "firstaid.config.debuffs");
+
+        configuration.setCategoryComment(CATEGORY_OVERLAY, "Settings regarding the health overlay when ingame");
+        configuration.setCategoryLanguageKey(CATEGORY_OVERLAY, "firstaid.config.overlay");
 
         // General
-        enableSoundSystem = configuration.getBoolean(
+        enableSoundSystem = getBoolean(
             "enableSoundSystem",
             CATEGORY_GENERAL,
             true,
-            "Set to true to enable the debuff sounds. Requires enableDebuffs to be true");
-        enableLowHealthHeartbeat = configuration.getBoolean(
+            "Set to true to enable the debuff sounds. Requires enableDebuffs to be true",
+            "firstaid.config.enablesoundsystem");
+        enableLowHealthHeartbeat = getBoolean(
             "enableLowHealthHeartbeat",
             CATEGORY_GENERAL,
             false,
-            "Set to true to play a continuous low-health heartbeat sound when HEAD or BODY is at or below 25% HP (off by default to match 1.11.2)");
-        scaleMaxHealth = configuration.getBoolean(
+            "Set to true to play a continuous low-health heartbeat sound when HEAD or BODY is at or below 25% HP (off by default)",
+            "firstaid.config.enablelowhealthheartbeat");
+        scaleMaxHealth = getBoolean(
             "scaleMaxHealth",
             CATEGORY_GENERAL,
             false,
-            "If true, max health is scaled to your hearts, and the config entries get multiplied to match the max health");
-        capMaxHealth = configuration.getBoolean(
+            "If true, max health is scaled to your hearts, and the config entries get multiplied to match the max health",
+            "firstaid.config.scalemaxhealth",
+            true);
+        capMaxHealth = getBoolean(
             "capMaxHealth",
             CATEGORY_GENERAL,
             true,
-            "If true, max health will be capped at 6 hearts and absorption at 2 hearts per limb. If false, the health cap will be much higher (64 hearts normal and 16 absorption)");
+            "If true, max health will be capped at 6 hearts and absorption at 2 hearts per limb. If false, the health cap will be much higher (64 hearts normal and 16 absorption)",
+            "firstaid.config.capmaxhealth",
+            true);
+        watchSetHealth = getBoolean(
+            "watchSetHealth",
+            CATEGORY_GENERAL,
+            true,
+            "If true, usages of setHealth from other mods will be captured on the server",
+            "firstaid.config.sethealth");
+        hardMode = getBoolean(
+            "hardMode",
+            CATEGORY_GENERAL,
+            false,
+            "If true, starving damages only the body and drowning damages body and head instead of spreading across non-critical limbs",
+            "firstaid.config.hardmode",
+            true);
+        vanillaHealthCalculation = getEnum(
+            "vanillaHealthCalculation",
+            CATEGORY_GENERAL,
+            VanillaHealthCalculationMode.AVERAGE_ALL,
+            VanillaHealthCalculationMode.class,
+            "Specifies how the vanilla health is calculated",
+            "firstaid.config.vanillahealthcalculation",
+            true);
+        useFriendlyRandomDistribution = getBoolean(
+            "useFriendlyRandomDistribution",
+            CATEGORY_GENERAL,
+            false,
+            "If true, default random damage tries not to kill critical parts if other limbs still have health",
+            "firstaid.config.usefriendlyrandomdistribution");
+        debug = getBoolean(
+            "debug",
+            CATEGORY_GENERAL,
+            false,
+            "Enabled additional debug logs - may degrade performance",
+            "firstaid.config.debug",
+            true);
+        morphinePotionId = configuration.getInt(
+            "morphinePotionId",
+            CATEGORY_GENERAL,
+            -1,
+            -1,
+            127,
+            "Potion ID for Morphine (-1 = auto-allocate free ID in 24..127)");
 
         // Damage System
         damageSystem.maxHealthHead = configuration
@@ -111,38 +190,193 @@ public class FirstAidConfig {
             true,
             "True if the body dropping to 0 health causes death");
 
+        // Internal Healing
+        String bandageCat = CATEGORY_INTERNAL_HEALING + ".bandage";
+        configuration.setCategoryLanguageKey(bandageCat, "firstaid.config.bandage");
+        internalHealing.bandage.totalHeals = getInt(
+            "totalHeals",
+            bandageCat,
+            4,
+            1,
+            Byte.MAX_VALUE,
+            "The total heals this item does when applied. 1 heal = half a heart",
+            "firstaid.config.totalheals");
+        internalHealing.bandage.secondsPerHeal = getInt(
+            "secondsPerHeal",
+            bandageCat,
+            18,
+            1,
+            Short.MAX_VALUE,
+            "The time it takes for a single heal to trigger",
+            "firstaid.config.secondsperheal");
+        internalHealing.bandage.applyTime = getInt(
+            "applyTime",
+            bandageCat,
+            2500,
+            0,
+            16000,
+            "The time it takes in the GUI to apply the item in milliseconds",
+            "firstaid.config.applytime");
+
+        String plasterCat = CATEGORY_INTERNAL_HEALING + ".plaster";
+        configuration.setCategoryLanguageKey(plasterCat, "firstaid.config.plaster");
+        internalHealing.plaster.totalHeals = getInt(
+            "totalHeals",
+            plasterCat,
+            2,
+            1,
+            Byte.MAX_VALUE,
+            "The total heals this item does when applied. 1 heal = half a heart",
+            "firstaid.config.totalheals");
+        internalHealing.plaster.secondsPerHeal = getInt(
+            "secondsPerHeal",
+            plasterCat,
+            22,
+            1,
+            Short.MAX_VALUE,
+            "The time it takes for a single heal to trigger",
+            "firstaid.config.secondsperheal");
+        internalHealing.plaster.applyTime = getInt(
+            "applyTime",
+            plasterCat,
+            3000,
+            0,
+            16000,
+            "The time it takes in the GUI to apply the item in milliseconds",
+            "firstaid.config.applytime");
+
         // External Healing
-        externalHealing.allowNaturalRegeneration = configuration.getBoolean(
+        externalHealing.allowNaturalRegeneration = getBoolean(
             "allowNaturalRegeneration",
             CATEGORY_EXTERNAL_HEALING,
             false,
-            "Allow vanilla's natural regeneration. Requires allowOtherHealingItems to be true. WARNING: Sets gamerule naturalRegeneration internally.");
-        externalHealing.allowOtherHealingItems = configuration.getBoolean(
+            "Allow vanilla's natural regeneration. Requires allowOtherHealingItems to be true. WARNING: Sets gamerule naturalRegeneration internally.",
+            "firstaid.config.allownaturalregeneration");
+        externalHealing.allowOtherHealingItems = getBoolean(
             "allowOtherHealingItems",
             CATEGORY_EXTERNAL_HEALING,
             true,
-            "If false, healing potions and other healing items will have no effect");
-        externalHealing.sleepHealing = configuration.getFloat(
-            "sleepHealing",
+            "If false, healing potions and other healing items will have no effect",
+            "firstaid.config.allowotherhealingitems");
+        externalHealing.sleepHealPercentage = getDouble(
+            "sleepHealPercentage",
             CATEGORY_EXTERNAL_HEALING,
-            1.0F,
-            0.0F,
-            20.0F,
-            "The total amount of health that will be distributed to all body parts after sleeping (1 = half heart)");
-        externalHealing.otherRegenMultiplier = configuration.getFloat(
+            0.07D,
+            0.0D,
+            1.0D,
+            "Specifies how much percent of the max health should be restored when sleeping",
+            "firstaid.config.sleephealpercentage");
+        externalHealing.otherRegenMultiplier = getDouble(
             "otherRegenMultiplier",
             CATEGORY_EXTERNAL_HEALING,
-            0.75F,
-            0.0F,
-            20.0F,
-            "The value external regen will be multiplied with. Has no effect if allowOtherHealingItems is disabled");
-        externalHealing.naturalRegenMultiplier = configuration.getFloat(
+            0.75D,
+            0.0D,
+            20.0D,
+            "The value external regen will be multiplied with. Has no effect if allowOtherHealingItems is disabled",
+            "firstaid.config.otherregenmultiplier");
+        externalHealing.naturalRegenMultiplier = getDouble(
             "naturalRegenMultiplier",
             CATEGORY_EXTERNAL_HEALING,
-            0.5F,
-            0.0F,
-            20.0F,
-            "The value vanilla's natural regeneration will be multiplied with. Has no effect if allowNaturalRegeneration is disabled");
+            0.5D,
+            0.0D,
+            20.0D,
+            "The value vanilla's natural regeneration will be multiplied with. Has no effect if allowNaturalRegeneration is disabled",
+            "firstaid.config.naturalregenmultiplier");
+        externalHealing.resistanceReductionPercentPerLevel = getInt(
+            "resistanceReductionPercentPerLevel",
+            CATEGORY_EXTERNAL_HEALING,
+            20,
+            1,
+            40,
+            "Specifies the percentage of damage reduced per level of the Resistance potion effect (vanilla: 20)",
+            "firstaid.config.resistancereductionpercentperlevel");
+
+        // Locational Armor
+        configuration.setCategoryRequiresWorldRestart(CATEGORY_DAMAGE_SYSTEM, true);
+        configuration.setCategoryRequiresWorldRestart(CATEGORY_INTERNAL_HEALING, true);
+        configuration.setCategoryRequiresWorldRestart(CATEGORY_EXTERNAL_HEALING, true);
+        configuration.setCategoryRequiresWorldRestart(CATEGORY_LOCATIONAL_ARMOR, true);
+        configuration.setCategoryRequiresWorldRestart(CATEGORY_ENCHANTMENT_HANDLING, true);
+        configuration.setCategoryRequiresMcRestart(CATEGORY_DEBUFFS, true);
+
+        locationalArmor.headArmorMultiplier = clampDouble(
+            configuration
+                .get(CATEGORY_LOCATIONAL_ARMOR, "headArmorMultiplier", 6.0D, "Armor multiplier for head", 1.0D, 16.0D)
+                .getDouble(6.0D),
+            1.0D,
+            16.0D);
+        locationalArmor.headArmorOffset = clampDouble(
+            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "headArmorOffset", 1.0D, "Armor offset for head", 0.0D, 4.0D)
+                .getDouble(1.0D),
+            0.0D,
+            4.0D);
+        locationalArmor.chestArmorMultiplier = clampDouble(
+            configuration
+                .get(CATEGORY_LOCATIONAL_ARMOR, "chestArmorMultiplier", 2.5D, "Armor multiplier for chest", 1.0D, 16.0D)
+                .getDouble(2.5D),
+            1.0D,
+            16.0D);
+        locationalArmor.chestArmorOffset = clampDouble(
+            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "chestArmorOffset", 0.0D, "Armor offset for chest", 0.0D, 4.0D)
+                .getDouble(0.0D),
+            0.0D,
+            4.0D);
+        locationalArmor.legsArmorMultiplier = clampDouble(
+            configuration
+                .get(CATEGORY_LOCATIONAL_ARMOR, "legsArmorMultiplier", 3.0D, "Armor multiplier for legs", 1.0D, 16.0D)
+                .getDouble(3.0D),
+            1.0D,
+            16.0D);
+        locationalArmor.legsArmorOffset = clampDouble(
+            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "legsArmorOffset", 0.0D, "Armor offset for legs", 0.0D, 4.0D)
+                .getDouble(0.0D),
+            0.0D,
+            4.0D);
+        locationalArmor.feetArmorMultiplier = clampDouble(
+            configuration
+                .get(CATEGORY_LOCATIONAL_ARMOR, "feetArmorMultiplier", 6.0D, "Armor multiplier for feet", 1.0D, 16.0D)
+                .getDouble(6.0D),
+            1.0D,
+            16.0D);
+        locationalArmor.feetArmorOffset = clampDouble(
+            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "feetArmorOffset", 0.0D, "Armor offset for feet", 0.0D, 4.0D)
+                .getDouble(0.0D),
+            0.0D,
+            4.0D);
+
+        // Enchantment Handling
+        enchantmentHandling.armorEnchantmentMode = getEnum(
+            "armorEnchantmentMode",
+            CATEGORY_ENCHANTMENT_HANDLING,
+            ArmorEnchantmentMode.LOCAL_ENCHANTMENTS,
+            ArmorEnchantmentMode.class,
+            "Specifies whether armor enchantments are calculated locally on the hit slot or globally like vanilla",
+            "firstaid.config.armorenchantmentmode",
+            true);
+        enchantmentHandling.enchantmentMultiplier = configuration.getInt(
+            "enchantmentMultiplier",
+            CATEGORY_ENCHANTMENT_HANDLING,
+            4,
+            1,
+            4,
+            "Multiplier for local armor enchantment protection values");
+        enchantmentHandling.overrideEntries.resourceLocation = configuration.getStringList(
+            "overrideResourceLocations",
+            CATEGORY_ENCHANTMENT_HANDLING,
+            new String[] { "minecraft:feather_falling" },
+            "Enchantment names or IDs with custom local multipliers (e.g. minecraft:feather_falling or enchantment.protect.fall)");
+        enchantmentHandling.overrideEntries.multiplierOverride = clampIntArray(
+            configuration
+                .get(
+                    CATEGORY_ENCHANTMENT_HANDLING,
+                    "overrideMultipliers",
+                    new int[] { 1 },
+                    "Custom multiplier values matching overrideResourceLocations",
+                    1,
+                    4)
+                .getIntList(),
+            1,
+            4);
 
         // Debuffs
         debuffs.enableDebuffs = configuration
@@ -160,92 +394,241 @@ public class FirstAidConfig {
         debuffs.legsAndFeet.slowness = configuration
             .getBoolean("legsAndFeetSlowness", CATEGORY_DEBUFFS, true, "Enable slowness debuff on low leg/foot health");
 
-        loadOnHitCondition(CATEGORY_DEBUFFS + ".head.blindness", debuffs.head.blindnessConditions);
-        loadOnHitCondition(CATEGORY_DEBUFFS + ".head.nausea", debuffs.head.nauseaConditions);
-        loadOnHitCondition(CATEGORY_DEBUFFS + ".body.nausea", debuffs.body.nauseaConditions);
-        loadConstantCondition(CATEGORY_DEBUFFS + ".body.weakness", debuffs.body.weaknessConditions);
-        loadConstantCondition(CATEGORY_DEBUFFS + ".arms.miningfatigue", debuffs.arms.miningFatigueConditions);
-        loadConstantCondition(CATEGORY_DEBUFFS + ".legsandfeet.slowness", debuffs.legsAndFeet.slownessConditions);
+        loadOnHitCondition(
+            CATEGORY_DEBUFFS + ".head.blindness",
+            debuffs.head.blindnessConditions,
+            new double[] { 2.0D, 1.0D },
+            new int[] { 8 * 20, 4 * 20 });
+        loadOnHitCondition(
+            CATEGORY_DEBUFFS + ".head.nausea",
+            debuffs.head.nauseaConditions,
+            new double[] { 3.0D, 2.0D },
+            new int[] { 16 * 20, 12 * 20 });
+        loadOnHitCondition(
+            CATEGORY_DEBUFFS + ".body.nausea",
+            debuffs.body.nauseaConditions,
+            new double[] { 4.0D, 2.0D },
+            new int[] { 16 * 20, 8 * 20 });
+        loadConstantCondition(
+            CATEGORY_DEBUFFS + ".body.weakness",
+            debuffs.body.weaknessConditions,
+            new double[] { 0.25D, 0.50D },
+            new int[] { 2, 1 });
+        loadConstantCondition(
+            CATEGORY_DEBUFFS + ".arms.miningfatigue",
+            debuffs.arms.miningFatigueConditions,
+            new double[] { 0.25D, 0.50D, 0.75D },
+            new int[] { 3, 2, 1 });
+        loadConstantCondition(
+            CATEGORY_DEBUFFS + ".legsandfeet.slowness",
+            debuffs.legsAndFeet.slownessConditions,
+            new double[] { 0.35D, 0.60D, 0.80D },
+            new int[] { 3, 2, 1 });
 
         // Overlay
-        overlay.showVanillaHealthBar = configuration.getBoolean(
-            "showVanillaHealthBar",
+        overlay.vanillaHealthBarMode = getEnum(
+            "vanillaHealthBarMode",
             CATEGORY_OVERLAY,
-            false,
-            "True if the main health bar should be rendered (Will be average health)");
-        overlay.showOverlay = configuration
-            .getBoolean("showOverlay", CATEGORY_OVERLAY, true, "True if the overlay should be shown, false otherwise");
-        overlay.displayHealthAsNumber = configuration.getBoolean(
-            "displayHealthAsNumber",
+            Overlay.VanillaHealthbarMode.HIDE,
+            Overlay.VanillaHealthbarMode.class,
+            "Controls whether the vanilla health bar is hidden, normal, or highlights the lowest critical limb",
+            "firstaid.config.vanillahealthbarmode");
+        overlay.overlayMode = getEnum(
+            "overlayMode",
             CATEGORY_OVERLAY,
-            false,
-            "If true the HUD will display the health as numbers instead of the normal icons");
-        overlay.hudScale = configuration.getFloat(
-            "hudScale",
-            CATEGORY_OVERLAY,
-            1.0F,
-            0.2F,
-            2.0F,
-            "A scaling option for the HUD in addition to Minecraft's GUI scale");
-        overlay.position = configuration.getInt(
+            Overlay.OverlayMode.PLAYER_MODEL,
+            Overlay.OverlayMode.class,
+            "Selects the HUD overlay style",
+            "firstaid.config.overlaymode");
+        overlay.pos = getEnum(
             "position",
             CATEGORY_OVERLAY,
-            0,
-            0,
-            3,
-            "The relative point of the overlay. 0=top+left, 1=top+right, 2=bottom+left, 3=bottom+right");
-        overlay.xOffset = configuration.getInt("xOffset", CATEGORY_OVERLAY, 0, -4096, 4096, "The offset on the x axis");
-        overlay.yOffset = configuration.getInt("yOffset", CATEGORY_OVERLAY, 1, -4096, 4096, "The offset on the y axis");
-        overlay.heartThreshold = configuration.getInt(
-            "heartThreshold",
+            Overlay.Position.TOP_LEFT,
+            Overlay.Position.class,
+            "The relative point of the overlay",
+            "firstaid.config.position");
+        overlay.displayMode.visibleDurationTicks = getInt(
+            "visibleDurationTicks",
             CATEGORY_OVERLAY,
-            8,
+            -1,
+            -1,
+            600,
+            "Specifies how many ticks the overlay stays visible after health changes (-1 = always visible)",
+            "firstaid.config.visibledurationticks");
+        overlay.displayMode.flash = getBoolean(
+            "flash",
+            CATEGORY_OVERLAY,
+            true,
+            "If true, the PLAYER_MODEL overlay flashes briefly on health change",
+            "firstaid.config.flash");
+        overlay.alpha = getInt(
+            "alpha",
+            CATEGORY_OVERLAY,
+            50,
             0,
-            128,
-            "Max hearts displayed before switching to numeric mode");
+            200,
+            "Determines the transparency of the overlay (0 = opaque, 200 = max transparency)",
+            "firstaid.config.alpha");
+        overlay.xOffset = getInt(
+            "xOffset",
+            CATEGORY_OVERLAY,
+            0,
+            -4096,
+            4096,
+            "The offset on the x axis",
+            "firstaid.config.xoffset");
+        overlay.yOffset = getInt(
+            "yOffset",
+            CATEGORY_OVERLAY,
+            1,
+            -4096,
+            4096,
+            "The offset on the y axis",
+            "firstaid.config.yoffset");
+        overlay.armorTooltipMode = getEnum(
+            "armorTooltipMode",
+            CATEGORY_OVERLAY,
+            Overlay.TooltipMode.REPLACE,
+            Overlay.TooltipMode.class,
+            "Specifies how locational armor tooltips are displayed",
+            "firstaid.config.armortooltipmode");
+        overlay.enableEasterEggs = getBoolean(
+            "enableEasterEggs",
+            CATEGORY_OVERLAY,
+            true,
+            "Disables or enables visual easter eggs on special dates",
+            "firstaid.config.enableeastereggs");
     }
 
-    private static void loadOnHitCondition(String category, Debuffs.ConditionOnHit condition) {
-        double[] defaultTaken = toDoubleArray(condition.damageTaken);
-        double[] loadedTaken = configuration.get(
+    private static boolean getBoolean(String name, String category, boolean defaultValue, String comment,
+        String langKey) {
+        return getBoolean(name, category, defaultValue, comment, langKey, false);
+    }
+
+    private static boolean getBoolean(String name, String category, boolean defaultValue, String comment,
+        String langKey, boolean requiresWorldRestart) {
+        Property prop = configuration.get(category, name, defaultValue, comment);
+        prop.setLanguageKey(langKey);
+        if (requiresWorldRestart) {
+            prop.setRequiresWorldRestart(true);
+        }
+        return prop.getBoolean(defaultValue);
+    }
+
+    private static int getInt(String name, String category, int defaultValue, int min, int max, String comment,
+        String langKey) {
+        Property prop = configuration.get(category, name, defaultValue, comment, min, max);
+        prop.setLanguageKey(langKey);
+        int val = prop.getInt(defaultValue);
+        return Math.max(min, Math.min(max, val));
+    }
+
+    private static double getDouble(String name, String category, double defaultValue, double min, double max,
+        String comment, String langKey) {
+        Property prop = configuration.get(category, name, defaultValue, comment, min, max);
+        prop.setLanguageKey(langKey);
+        double val = prop.getDouble(defaultValue);
+        return Math.max(min, Math.min(max, val));
+    }
+
+    private static <E extends Enum<E>> E getEnum(String name, String category, E defaultValue, Class<E> enumClass,
+        String comment, String langKey) {
+        return getEnum(name, category, defaultValue, enumClass, comment, langKey, false);
+    }
+
+    private static <E extends Enum<E>> E getEnum(String name, String category, E defaultValue, Class<E> enumClass,
+        String comment, String langKey, boolean requiresWorldRestart) {
+        E[] constants = enumClass.getEnumConstants();
+        String[] validValues = new String[constants.length];
+        for (int i = 0; i < constants.length; i++) {
+            validValues[i] = constants[i].name();
+        }
+        Property prop = configuration.get(category, name, defaultValue.name(), comment, validValues);
+        prop.setLanguageKey(langKey);
+        if (requiresWorldRestart) {
+            prop.setRequiresWorldRestart(true);
+        }
+        return parseEnum(prop.getString(), enumClass, defaultValue);
+    }
+
+    private static double clampDouble(double val, double min, double max) {
+        return Math.max(min, Math.min(max, val));
+    }
+
+    private static int[] clampIntArray(int[] values, int min, int max) {
+        int[] result = new int[values.length];
+        for (int i = 0; i < values.length; i++) {
+            result[i] = Math.max(min, Math.min(max, values[i]));
+        }
+        return result;
+    }
+
+    private static float[] toClampedFloatArray(double[] values, double min, double max) {
+        float[] result = new float[values.length];
+        for (int i = 0; i < values.length; i++) {
+            result[i] = (float) clampDouble(values[i], min, max);
+        }
+        return result;
+    }
+
+    public static <E extends Enum<E>> E parseEnum(String value, Class<E> enumClass, E fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        String trimmed = value.trim();
+        for (E constant : enumClass.getEnumConstants()) {
+            if (constant.name()
+                .equalsIgnoreCase(trimmed)) {
+                return constant;
+            }
+        }
+        return fallback;
+    }
+
+    private static void loadOnHitCondition(String category, Debuffs.ConditionOnHit condition, double[] defaultTaken,
+        int[] defaultLengths) {
+        Property takenProp = configuration.get(
             category,
             "damageTaken",
             defaultTaken,
             "How much damage the user must have taken for the debuff to apply at the mapped length. Must be sorted descending. 2 = 1 heart",
             0.0D,
-            10.0D)
-            .getDoubleList();
-        condition.damageTaken = toFloatArray(loadedTaken);
-        condition.debuffLength = configuration
-            .get(
-                category,
-                "debuffLength",
-                condition.debuffLength,
-                "How long the debuff should stay in ticks. Matches the corresponding entry in damageTaken",
-                0,
-                Short.MAX_VALUE)
-            .getIntList();
+            10.0D);
+        takenProp.setRequiresMcRestart(true);
+        condition.damageTaken = toClampedFloatArray(takenProp.getDoubleList(), 0.0D, 10.0D);
+
+        Property lengthProp = configuration.get(
+            category,
+            "debuffLength",
+            defaultLengths,
+            "How long the debuff should stay in ticks. Matches the corresponding entry in damageTaken",
+            0,
+            Short.MAX_VALUE);
+        lengthProp.setRequiresMcRestart(true);
+        condition.debuffLength = clampIntArray(lengthProp.getIntList(), 0, Short.MAX_VALUE);
     }
 
-    private static void loadConstantCondition(String category, Debuffs.ConditionConstant condition) {
-        double[] defaultPercentages = toDoubleArray(condition.healthPercentageLeft);
-        double[] loadedPercentages = configuration.get(
+    private static void loadConstantCondition(String category, Debuffs.ConditionConstant condition,
+        double[] defaultPercentages, int[] defaultStrengths) {
+        Property pctProp = configuration.get(
             category,
             "healthPercentageLeft",
             defaultPercentages,
             "How much health ratio the user must have left for the debuff to apply. Must be sorted ascending (0.0 to 1.0)",
             0.0D,
-            1.0D)
-            .getDoubleList();
-        condition.healthPercentageLeft = toFloatArray(loadedPercentages);
-        condition.debuffStrength = configuration.get(
+            1.0D);
+        pctProp.setRequiresMcRestart(true);
+        condition.healthPercentageLeft = toClampedFloatArray(pctProp.getDoubleList(), 0.0D, 1.0D);
+
+        Property strProp = configuration.get(
             category,
             "debuffStrength",
-            condition.debuffStrength,
+            defaultStrengths,
             "How strong the potion effect should be (1 = level I). Matches the corresponding entry in healthPercentageLeft",
             0,
-            Byte.MAX_VALUE)
-            .getIntList();
+            Byte.MAX_VALUE);
+        strProp.setRequiresMcRestart(true);
+        condition.debuffStrength = clampIntArray(strProp.getIntList(), 0, Byte.MAX_VALUE);
     }
 
     private static double[] toDoubleArray(float[] values) {
@@ -264,6 +647,18 @@ public class FirstAidConfig {
         return result;
     }
 
+    public enum VanillaHealthCalculationMode {
+        AVERAGE_ALL,
+        AVERAGE_CRITICAL,
+        MIN_CRITICAL,
+        CRITICAL_50_PERCENT_OTHER_50_PERCENT
+    }
+
+    public enum ArmorEnchantmentMode {
+        GLOBAL_ENCHANTMENTS,
+        LOCAL_ENCHANTMENTS
+    }
+
     public static class DamageSystem {
 
         public int maxHealthHead = 4;
@@ -278,25 +673,113 @@ public class FirstAidConfig {
         public boolean causeDeathBody = true;
     }
 
+    public static class InternalHealing {
+
+        public final ItemConfig bandage = new ItemConfig(4, 18, 2500);
+        public final ItemConfig plaster = new ItemConfig(2, 22, 3000);
+
+        public static class ItemConfig {
+
+            public int totalHeals;
+            public int secondsPerHeal;
+            public int applyTime;
+
+            public ItemConfig(int totalHeals, int secondsPerHeal, int applyTime) {
+                this.totalHeals = totalHeals;
+                this.secondsPerHeal = secondsPerHeal;
+                this.applyTime = applyTime;
+            }
+        }
+    }
+
     public static class ExternalHealing {
 
         public boolean allowNaturalRegeneration = false;
         public boolean allowOtherHealingItems = true;
-        public float sleepHealing = 1.0F;
+        public double sleepHealPercentage = 0.07D;
         public double otherRegenMultiplier = 0.75D;
         public double naturalRegenMultiplier = 0.5D;
+        public int resistanceReductionPercentPerLevel = 20;
+    }
+
+    public static class LocationalArmor {
+
+        public double headArmorMultiplier = 6.0D;
+        public double headArmorOffset = 1.0D;
+        public double chestArmorMultiplier = 2.5D;
+        public double chestArmorOffset = 0.0D;
+        public double legsArmorMultiplier = 3.0D;
+        public double legsArmorOffset = 0.0D;
+        public double feetArmorMultiplier = 6.0D;
+        public double feetArmorOffset = 0.0D;
+    }
+
+    public static class EnchantmentHandling {
+
+        public ArmorEnchantmentMode armorEnchantmentMode = ArmorEnchantmentMode.LOCAL_ENCHANTMENTS;
+        public int enchantmentMultiplier = 4;
+        public final OverrideEntries overrideEntries = new OverrideEntries();
+
+        public static class OverrideEntries {
+
+            public String[] resourceLocation = new String[] { "minecraft:feather_falling" };
+            public int[] multiplierOverride = new int[] { 1 };
+        }
     }
 
     public static class Overlay {
 
-        public boolean showVanillaHealthBar = false;
-        public boolean showOverlay = true;
-        public boolean displayHealthAsNumber = false;
-        public float hudScale = 1.0F;
-        public int position = 0;
+        public VanillaHealthbarMode vanillaHealthBarMode = VanillaHealthbarMode.HIDE;
+        public OverlayMode overlayMode = OverlayMode.PLAYER_MODEL;
+        public Position pos = Position.TOP_LEFT;
+        public final DisplayMode displayMode = new DisplayMode();
+        public int alpha = 50;
         public int xOffset = 0;
         public int yOffset = 1;
-        public int heartThreshold = 8;
+        public TooltipMode armorTooltipMode = TooltipMode.REPLACE;
+        public boolean enableEasterEggs = true;
+
+        public static class DisplayMode {
+
+            public int visibleDurationTicks = -1;
+            public boolean flash = true;
+        }
+
+        public enum VanillaHealthbarMode {
+            NORMAL,
+            HIGHLIGHT_CRITICAL_PATH,
+            HIDE
+        }
+
+        public enum OverlayMode {
+
+            OFF,
+            NUMBERS,
+            HEARTS,
+            PLAYER_MODEL,
+            PLAYER_MODEL_4_COLORS,
+            PLAYER_MODEL_OLD_COLORS,
+            PLAYER_MODEL_OLD_4_COLORS;
+
+            public boolean isPlayerModel() {
+                return this == PLAYER_MODEL || this == PLAYER_MODEL_4_COLORS
+                    || this == PLAYER_MODEL_OLD_COLORS
+                    || this == PLAYER_MODEL_OLD_4_COLORS;
+            }
+        }
+
+        public enum Position {
+            TOP_LEFT,
+            TOP_RIGHT,
+            BOTTOM_RIGHT,
+            BOTTOM_LEFT
+        }
+
+        public enum TooltipMode {
+            REPLACE,
+            APPEND,
+            NONE
+        }
     }
 
     public static class Debuffs {

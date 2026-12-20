@@ -58,9 +58,10 @@ import cpw.mods.fml.relauncher.Side;
 import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.apiimpl.FirstAidRegistryImpl;
 import ichttt.mods.firstaid.common.apiimpl.RegistryManager;
+import ichttt.mods.firstaid.common.damagesystem.PartHealer;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
+import ichttt.mods.firstaid.common.items.DefaultItemHealing;
 import ichttt.mods.firstaid.common.items.FirstAidItems;
-import ichttt.mods.firstaid.common.items.ItemHealing;
 import ichttt.mods.firstaid.common.items.ItemMorphine;
 import sun.misc.Unsafe;
 
@@ -120,8 +121,21 @@ public final class TestHarness {
         OreDictionary.getOreNames();
 
         if (FirstAidItems.BANDAGE == null) {
-            FirstAidItems.BANDAGE = new ItemHealing("bandage");
-            FirstAidItems.PLASTER = new ItemHealing("plaster");
+            RegistryManager.setupRegistries();
+            FirstAidItems.BANDAGE = new DefaultItemHealing(
+                "bandage",
+                stack -> new PartHealer(
+                    FirstAidConfig.internalHealing.bandage.secondsPerHeal * 20,
+                    FirstAidConfig.internalHealing.bandage.totalHeals,
+                    stack),
+                stack -> Integer.valueOf(FirstAidConfig.internalHealing.bandage.applyTime));
+            FirstAidItems.PLASTER = new DefaultItemHealing(
+                "plaster",
+                stack -> new PartHealer(
+                    FirstAidConfig.internalHealing.plaster.secondsPerHeal * 20,
+                    FirstAidConfig.internalHealing.plaster.totalHeals,
+                    stack),
+                stack -> Integer.valueOf(FirstAidConfig.internalHealing.plaster.applyTime));
             FirstAidItems.MORPHINE = new ItemMorphine();
             registerItemHeadless(4100, "firstaid:bandage", FirstAidItems.BANDAGE);
             registerItemHeadless(4101, "firstaid:plaster", FirstAidItems.PLASTER);
@@ -166,8 +180,37 @@ public final class TestHarness {
         // Reset config defaults
         FirstAidConfig.configuration = null;
         FirstAidConfig.enableSoundSystem = true;
+        FirstAidConfig.enableLowHealthHeartbeat = false;
         FirstAidConfig.scaleMaxHealth = false;
         FirstAidConfig.capMaxHealth = true;
+        FirstAidConfig.watchSetHealth = true;
+        FirstAidConfig.hardMode = false;
+        FirstAidConfig.vanillaHealthCalculation = FirstAidConfig.VanillaHealthCalculationMode.AVERAGE_ALL;
+        FirstAidConfig.useFriendlyRandomDistribution = false;
+        FirstAidConfig.debug = false;
+        FirstAidConfig.morphinePotionId = -1;
+
+        FirstAidConfig.internalHealing.bandage.totalHeals = 4;
+        FirstAidConfig.internalHealing.bandage.secondsPerHeal = 18;
+        FirstAidConfig.internalHealing.bandage.applyTime = 2500;
+        FirstAidConfig.internalHealing.plaster.totalHeals = 2;
+        FirstAidConfig.internalHealing.plaster.secondsPerHeal = 22;
+        FirstAidConfig.internalHealing.plaster.applyTime = 3000;
+
+        FirstAidConfig.locationalArmor.headArmorMultiplier = 6.0D;
+        FirstAidConfig.locationalArmor.headArmorOffset = 1.0D;
+        FirstAidConfig.locationalArmor.chestArmorMultiplier = 2.5D;
+        FirstAidConfig.locationalArmor.chestArmorOffset = 0.0D;
+        FirstAidConfig.locationalArmor.legsArmorMultiplier = 3.0D;
+        FirstAidConfig.locationalArmor.legsArmorOffset = 0.0D;
+        FirstAidConfig.locationalArmor.feetArmorMultiplier = 6.0D;
+        FirstAidConfig.locationalArmor.feetArmorOffset = 0.0D;
+
+        FirstAidConfig.enchantmentHandling.armorEnchantmentMode = FirstAidConfig.ArmorEnchantmentMode.LOCAL_ENCHANTMENTS;
+        FirstAidConfig.enchantmentHandling.enchantmentMultiplier = 4;
+        FirstAidConfig.enchantmentHandling.overrideEntries.resourceLocation = new String[] {
+            "minecraft:feather_falling" };
+        FirstAidConfig.enchantmentHandling.overrideEntries.multiplierOverride = new int[] { 1 };
 
         FirstAidConfig.damageSystem.maxHealthHead = 4;
         FirstAidConfig.damageSystem.maxHealthLeftArm = 4;
@@ -182,9 +225,10 @@ public final class TestHarness {
 
         FirstAidConfig.externalHealing.allowNaturalRegeneration = false;
         FirstAidConfig.externalHealing.allowOtherHealingItems = true;
-        FirstAidConfig.externalHealing.sleepHealing = 1.0F;
+        FirstAidConfig.externalHealing.sleepHealPercentage = 0.07D;
         FirstAidConfig.externalHealing.otherRegenMultiplier = 0.75D;
         FirstAidConfig.externalHealing.naturalRegenMultiplier = 0.5D;
+        FirstAidConfig.externalHealing.resistanceReductionPercentPerLevel = 20;
 
         FirstAidConfig.debuffs.enableDebuffs = true;
         FirstAidConfig.debuffs.head.blindness = true;
@@ -206,20 +250,23 @@ public final class TestHarness {
         FirstAidConfig.debuffs.legsAndFeet.slownessConditions.healthPercentageLeft = new float[] { 0.35F, 0.6F, 0.8F };
         FirstAidConfig.debuffs.legsAndFeet.slownessConditions.debuffStrength = new int[] { 3, 2, 1 };
 
-        FirstAidConfig.overlay.showVanillaHealthBar = false;
-        FirstAidConfig.overlay.showOverlay = true;
-        FirstAidConfig.overlay.displayHealthAsNumber = false;
-        FirstAidConfig.overlay.hudScale = 1.0F;
-        FirstAidConfig.overlay.position = 0;
+        FirstAidConfig.overlay.vanillaHealthBarMode = FirstAidConfig.Overlay.VanillaHealthbarMode.HIDE;
+        FirstAidConfig.overlay.overlayMode = FirstAidConfig.Overlay.OverlayMode.PLAYER_MODEL;
+        FirstAidConfig.overlay.pos = FirstAidConfig.Overlay.Position.TOP_LEFT;
+        FirstAidConfig.overlay.displayMode.visibleDurationTicks = -1;
+        FirstAidConfig.overlay.displayMode.flash = true;
+        FirstAidConfig.overlay.alpha = 50;
         FirstAidConfig.overlay.xOffset = 0;
         FirstAidConfig.overlay.yOffset = 1;
-        FirstAidConfig.overlay.heartThreshold = 8;
+        FirstAidConfig.overlay.armorTooltipMode = FirstAidConfig.Overlay.TooltipMode.REPLACE;
+        FirstAidConfig.overlay.enableEasterEggs = true;
 
         FirstAid.initServerConfig();
 
         // Reset registry
         FirstAidRegistryImpl reg = FirstAidRegistryImpl.INSTANCE;
         ((Map<?, ?>) getField(FirstAidRegistryImpl.class, reg, "distributionMap")).clear();
+        ((List<?>) getField(FirstAidRegistryImpl.class, reg, "dynamicDistributions")).clear();
         ((Map<?, ?>) getField(FirstAidRegistryImpl.class, reg, "healerMap")).clear();
         ((Multimap<?, ?>) getField(FirstAidRegistryImpl.class, reg, "rawDebuffMap")).clear();
         setField(FirstAidRegistryImpl.class, reg, "bakedDebuffMap", null);
@@ -240,6 +287,7 @@ public final class TestHarness {
         world.rand = new Random(12345L);
         setField(World.class, world, "worldInfo", new WorldInfo(new NBTTagCompound()));
         setField(World.class, world, "theProfiler", new Profiler());
+        setField(World.class, world, "worldAccesses", new ArrayList<Object>());
         return world;
     }
 

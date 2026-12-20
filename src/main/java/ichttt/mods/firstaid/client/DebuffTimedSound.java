@@ -1,5 +1,6 @@
 package ichttt.mods.firstaid.client;
 
+import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -23,7 +24,7 @@ public class DebuffTimedSound extends MovingSound {
     private final String soundKey;
     private final float minusPerTick;
     private final int debuffDuration;
-    private final EntityPlayer player;
+    private final WeakReference<EntityPlayer> player;
     private int ticks;
 
     public static void playHurtSound(String soundName, int duration) {
@@ -59,13 +60,22 @@ public class DebuffTimedSound extends MovingSound {
     }
 
     public static void clearActiveSounds() {
+        Minecraft mc = Minecraft.getMinecraft();
+        SoundHandler soundHandler = mc != null ? mc.getSoundHandler() : null;
+        if (soundHandler != null) {
+            for (DebuffTimedSound sound : ACTIVE_SOUNDS.values()) {
+                if (sound != null && !sound.isDonePlaying()) {
+                    soundHandler.stopSound(sound);
+                }
+            }
+        }
         ACTIVE_SOUNDS.clear();
     }
 
     public DebuffTimedSound(String soundName, int debuffDuration, EntityPlayer player) {
         super(new ResourceLocation(soundName));
         this.soundKey = soundName;
-        this.player = player;
+        this.player = new WeakReference<EntityPlayer>(player);
         this.debuffDuration = Math.max(1, Math.min(15 * 20, debuffDuration));
         this.volume = VOLUME_MULTIPLIER;
         this.field_147663_c = 1.0F;
@@ -80,14 +90,15 @@ public class DebuffTimedSound extends MovingSound {
 
     @Override
     public void update() {
-        if (player == null || player.isDead || player.getHealth() <= 0F || ticks >= debuffDuration) {
+        EntityPlayer p = player.get();
+        if (p == null || p.isDead || p.getHealth() <= 0F || ticks >= debuffDuration) {
             this.donePlaying = true;
             ACTIVE_SOUNDS.remove(this.soundKey);
             return;
         }
-        this.xPosF = (float) player.posX;
-        this.yPosF = (float) player.posY;
-        this.zPosF = (float) player.posZ;
+        this.xPosF = (float) p.posX;
+        this.yPosF = (float) p.posY;
+        this.zPosF = (float) p.posZ;
         this.ticks++;
         this.volume = Math.max(0.15F, this.volume - this.minusPerTick);
     }

@@ -1,7 +1,10 @@
 package ichttt.mods.firstaid.common.damagesystem;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Random;
@@ -13,8 +16,8 @@ import javax.annotation.Nullable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.potion.PotionEffect;
 import net.minecraft.world.World;
-import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.Constants;
 
 import cpw.mods.fml.relauncher.Side;
@@ -26,23 +29,30 @@ import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.debuff.IDebuff;
 import ichttt.mods.firstaid.api.enums.EnumDebuffSlot;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
+import ichttt.mods.firstaid.common.DataWatcherWrapper;
 import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.apiimpl.FirstAidRegistryImpl;
 import ichttt.mods.firstaid.common.damagesystem.debuff.SharedDebuff;
-import ichttt.mods.firstaid.common.damagesystem.distribution.HealthDistribution;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 import ichttt.mods.firstaid.common.network.MessageApplyAbsorption;
+import ichttt.mods.firstaid.common.network.MessageSyncDamageModel;
+import ichttt.mods.firstaid.common.potion.FirstAidPotion;
+import ichttt.mods.firstaid.common.util.CommonUtils;
 
 public class PlayerDamageModel extends AbstractPlayerDamageModel {
 
     private static final Random RAND = new Random();
 
     private int morphineTicksLeft = 0;
+    private boolean needsMorphineUpdate = false;
+    private int sleepBlockTicks = 0;
+    private int resyncTimer = -1;
     private float prevHealthCurrent = -1F;
     private float prevAbsorption = 0F;
     private boolean absorptionLoadedFromNbt = false;
     private float prevScaleFactor = 0F;
-    private final Set<SharedDebuff> sharedDebuffs = new HashSet<>();
+    private final boolean noCritical;
+    private final Set<SharedDebuff> sharedDebuffs = new HashSet<SharedDebuff>();
 
     public static PlayerDamageModel create() {
         return createImpl(Objects.requireNonNull(FirstAid.activeDamageConfig, "activeDamageConfig is null"), false);
@@ -73,6 +83,7 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
             new DamageablePart(config.maxHealthRightLeg, false, EnumPlayerPart.RIGHT_LEG, legFootDebuffs),
             new DamageablePart(config.maxHealthRightFoot, false, EnumPlayerPart.RIGHT_FOOT, legFootDebuffs),
             isTemp);
+        this.noCritical = !config.causeDeathBody && !config.causeDeathHead;
         for (IDebuff debuff : armDebuffs) {
             if (debuff instanceof SharedDebuff) {
                 this.sharedDebuffs.add((SharedDebuff) debuff);
@@ -96,7 +107,9 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
         tagCompound.setTag("rightArm", RIGHT_ARM.serializeNBT());
         tagCompound.setTag("rightLeg", RIGHT_LEG.serializeNBT());
         tagCompound.setTag("rightFoot", RIGHT_FOOT.serializeNBT());
-        tagCompound.setInteger("morphineTicks", morphineTicksLeft);
+        if (morphineTicksLeft > 0) {
+            tagCompound.setInteger("morphineTicks", morphineTicksLeft);
+        }
         tagCompound.setBoolean("hasTutorial", hasTutorial);
         return tagCompound;
     }
@@ -132,6 +145,9 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
         }
         if (nbt.hasKey("morphineTicks")) {
             morphineTicksLeft = nbt.getInteger("morphineTicks");
+            if (morphineTicksLeft > 0 && FirstAid.MORPHINE != null) {
+                needsMorphineUpdate = true;
+            }
         }
         if (nbt.hasKey("hasTutorial")) {
             hasTutorial = nbt.getBoolean("hasTutorial");
@@ -146,25 +162,46 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
             return;
         }
 
-        float currentHealth = getCurrentHealth();
-        if (currentHealth <= 0F) {
-            FirstAid.LOG.error("Got {} health left, but player isn't marked as dead!", currentHealth);
-            return;
+        if (sleepBlockTicks > 0) {
+            sleepBlockTicks--;
+        } else if (sleepBlockTicks < 0) {
+            sleepBlockTicks = 0;
         }
 
-        if (!this.isTemp) {
-            float maxModelHealth = getCurrentMaxHealth();
-            float newCurrentHealth = (currentHealth / maxModelHealth) * player.getMaxHealth();
-            if (Float.isInfinite(newCurrentHealth) || Float.isNaN(newCurrentHealth)) {
-                FirstAid.LOG.error("Error calculating current health: value was {}", newCurrentHealth);
-            } else {
-                float clamped = Math
-                    .max(Math.min(0.01F, player.getMaxHealth()), Math.min(player.getMaxHealth(), newCurrentHealth));
-                if (clamped != prevHealthCurrent) {
-                    player.setHealth(clamped);
-                }
-                prevHealthCurrent = clamped;
+        if (!world.isRemote && resyncTimer >= 0) {
+            if (resyncTimer > 0) {
+                resyncTimer--;
             }
+            if (resyncTimer == 0 && player instanceof EntityPlayerMP
+                && ((EntityPlayerMP) player).playerNetServerHandler != null) {
+                FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(this, true), (EntityPlayerMP) player);
+                resyncTimer = -1;
+            }
+        }
+
+        if (needsMorphineUpdate && !world.isRemote) {
+            needsMorphineUpdate = false;
+            if (morphineTicksLeft > 0 && FirstAid.MORPHINE != null) {
+                player.addPotionEffect(FirstAidPotion.createMorphineEffect(morphineTicksLeft));
+                morphineTicksLeft = 0;
+            }
+        }
+
+        float newCurrentHealth = calculateNewCurrentHealth(player);
+        if (Float.isInfinite(newCurrentHealth) || Float.isNaN(newCurrentHealth)) {
+            FirstAid.LOG.error("Error calculating current health: value was {}", newCurrentHealth);
+            return;
+        } else if (!this.isTemp) {
+            if (newCurrentHealth <= 0F) {
+                FirstAid.LOG.error("Got {} health left, but isn't marked as dead!", newCurrentHealth);
+                return;
+            }
+            float clamped = Math
+                .max(Math.min(0.01F, player.getMaxHealth()), Math.min(player.getMaxHealth(), newCurrentHealth));
+            if (clamped != prevHealthCurrent) {
+                setVanillaHealth(player, clamped);
+            }
+            prevHealthCurrent = clamped;
         }
 
         if (!world.isRemote) {
@@ -176,55 +213,165 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
         }
 
         if (FirstAid.scaleMaxHealth) {
-            float globalFactor = player.getMaxHealth() / 20F;
-            if (prevScaleFactor != globalFactor) {
-                int reduced = 0;
-                int added = 0;
-                for (AbstractDamageablePart part : this) {
-                    int result = Math.round(part.initialMaxHealth * globalFactor);
-                    if (result % 2 == 1) {
-                        int partMaxHealth = part.getMaxHealth();
-                        if (part.currentHealth < partMaxHealth && reduced < 4) {
-                            result--;
-                            reduced++;
-                        } else if (part.currentHealth > partMaxHealth && added < 4) {
-                            result++;
-                            added++;
-                        } else if (reduced > added) {
-                            result++;
-                            added++;
-                        } else {
-                            result--;
-                            reduced++;
-                        }
-                    }
-                    part.setMaxHealth(result);
-                }
-                prevScaleFactor = globalFactor;
-            }
+            runScaleLogic(player);
         }
 
-        if (!world.isRemote && world instanceof WorldServer
-            && FirstAid.activeHealingConfig != null
-            && FirstAid.activeHealingConfig.sleepHealing > 0F) {
-            WorldServer worldServer = (WorldServer) world;
-            if (worldServer.areAllPlayersAsleep()) {
-                HealthDistribution.distributeHealth(FirstAid.activeHealingConfig.sleepHealing, player, true);
-            }
+        if (FirstAid.MORPHINE != null && !needsMorphineUpdate) {
+            PotionEffect morphineEffect = player.getActivePotionEffect(FirstAid.MORPHINE);
+            morphineTicksLeft = morphineEffect == null ? 0 : morphineEffect.getDuration();
         }
-
-        boolean tickDebuffs = morphineTicksLeft == 0 && FirstAidConfig.debuffs.enableDebuffs;
+        boolean morphineActive = isMorphineActive(player);
+        boolean tickDebuffs = !morphineActive && FirstAidConfig.debuffs.enableDebuffs;
         for (AbstractDamageablePart part : this) {
             part.tick(world, player, tickDebuffs);
         }
-        if (morphineTicksLeft <= 0) {
-            if (FirstAidConfig.debuffs.enableDebuffs) {
-                for (SharedDebuff sharedDebuff : sharedDebuffs) {
-                    sharedDebuff.tick(player);
+        if (tickDebuffs) {
+            for (SharedDebuff sharedDebuff : sharedDebuffs) {
+                sharedDebuff.tick(player);
+            }
+        }
+        if (FirstAid.MORPHINE == null && morphineTicksLeft > 0 && !needsMorphineUpdate) {
+            morphineTicksLeft--;
+        }
+    }
+
+    public float calculateNewCurrentHealth(EntityPlayer player) {
+        FirstAidConfig.VanillaHealthCalculationMode mode = FirstAid.vanillaHealthCalculation != null
+            ? FirstAid.vanillaHealthCalculation
+            : FirstAidConfig.vanillaHealthCalculation;
+        if (noCritical) {
+            mode = FirstAidConfig.VanillaHealthCalculationMode.AVERAGE_ALL;
+        }
+        switch (mode) {
+            case AVERAGE_CRITICAL: {
+                int maxHealth = 0;
+                float currentHealth = 0F;
+                for (AbstractDamageablePart part : this) {
+                    if (part.canCauseDeath) {
+                        currentHealth += part.currentHealth;
+                        maxHealth += part.getMaxHealth();
+                    }
+                }
+                return maxHealth > 0 ? (currentHealth / (float) maxHealth) * player.getMaxHealth() : 0F;
+            }
+            case MIN_CRITICAL: {
+                AbstractDamageablePart minimal = null;
+                for (AbstractDamageablePart part : this) {
+                    if (part.canCauseDeath) {
+                        if (minimal == null || part.currentHealth < minimal.currentHealth) {
+                            minimal = part;
+                        }
+                    }
+                }
+                if (minimal == null || minimal.getMaxHealth() <= 0) {
+                    return 0F;
+                }
+                return (minimal.currentHealth / (float) minimal.getMaxHealth()) * player.getMaxHealth();
+            }
+            case CRITICAL_50_PERCENT_OTHER_50_PERCENT: {
+                int maxNormal = 0;
+                float currentNormal = 0F;
+                int maxCritical = 0;
+                float currentCritical = 0F;
+                for (AbstractDamageablePart part : this) {
+                    if (part.canCauseDeath) {
+                        currentCritical += part.currentHealth;
+                        maxCritical += part.getMaxHealth();
+                    } else {
+                        currentNormal += part.currentHealth;
+                        maxNormal += part.getMaxHealth();
+                    }
+                }
+                float normalPct = maxNormal > 0 ? (currentNormal / (float) maxNormal) : 0F;
+                float critPct = maxCritical > 0 ? (currentCritical / (float) maxCritical) : 0F;
+                return ((normalPct + critPct) / 2F) * player.getMaxHealth();
+            }
+            case AVERAGE_ALL:
+            default: {
+                int maxHealth = getCurrentMaxHealth();
+                return maxHealth > 0 ? (getCurrentHealth() / (float) maxHealth) * player.getMaxHealth() : 0F;
+            }
+        }
+    }
+
+    public static void setVanillaHealth(EntityPlayer player, float health) {
+        DataWatcherWrapper wrapper = DataWatcherWrapper.getWrapper(player);
+        if (wrapper != null) {
+            wrapper.setHealthDirect(health);
+        } else {
+            player.setHealth(health);
+        }
+    }
+
+    @Override
+    public void runScaleLogic(EntityPlayer player) {
+        if (!FirstAid.scaleMaxHealth) {
+            return;
+        }
+        float globalFactor = player.getMaxHealth() / 20F;
+        if (prevScaleFactor != globalFactor) {
+            if (FirstAidConfig.debug) {
+                FirstAid.LOG.info("Starting health scaling factor {} -> {}", prevScaleFactor, globalFactor);
+            }
+            int reduced = 0;
+            int added = 0;
+            float expectedNewMaxHealth = 0F;
+            int newMaxHealth = 0;
+            for (AbstractDamageablePart part : this) {
+                float floatResult = part.initialMaxHealth * globalFactor;
+                expectedNewMaxHealth += floatResult;
+                int result = (int) floatResult;
+                if (result % 2 == 1) {
+                    int partMaxHealth = part.getMaxHealth();
+                    if (part.currentHealth < partMaxHealth && reduced < 4) {
+                        result--;
+                        reduced++;
+                    } else if (part.currentHealth > partMaxHealth && added < 4) {
+                        result++;
+                        added++;
+                    } else if (reduced > added) {
+                        result++;
+                        added++;
+                    } else {
+                        result--;
+                        reduced++;
+                    }
+                }
+                part.setMaxHealth(result);
+                newMaxHealth += part.getMaxHealth();
+            }
+
+            // Stage 2 correcting loop (1.12.2 parity)
+            if (Math.abs(expectedNewMaxHealth - newMaxHealth) >= 2F) {
+                List<AbstractDamageablePart> parts = new ArrayList<AbstractDamageablePart>(8);
+                for (AbstractDamageablePart part : this) {
+                    parts.add(part);
+                }
+                parts.sort(Comparator.comparingInt(AbstractDamageablePart::getMaxHealth));
+                boolean add = expectedNewMaxHealth > newMaxHealth;
+                int safety = 0;
+                while (Math.abs(expectedNewMaxHealth - newMaxHealth) >= 2F && safety < 64) {
+                    boolean changed = false;
+                    for (AbstractDamageablePart part : parts) {
+                        if (Math.abs(expectedNewMaxHealth - newMaxHealth) < 2F) {
+                            break;
+                        }
+                        int before = part.getMaxHealth();
+                        int target = add ? before + 2 : before - 2;
+                        part.setMaxHealth(target);
+                        int after = part.getMaxHealth();
+                        if (after != before) {
+                            newMaxHealth += (after - before);
+                            changed = true;
+                        }
+                    }
+                    if (!changed) {
+                        break;
+                    }
+                    safety++;
                 }
             }
-        } else {
-            morphineTicksLeft--;
+            prevScaleFactor = globalFactor;
         }
     }
 
@@ -238,7 +385,11 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
                 prevAbsorption = modelAbsorption;
                 return;
             }
-            prevAbsorption = vanillaAbsorption;
+            if (modelAbsorption <= 0.001F && vanillaAbsorption > 0.001F) {
+                prevAbsorption = 0F;
+            } else {
+                prevAbsorption = vanillaAbsorption;
+            }
         }
         if (Math.abs(vanillaAbsorption - prevAbsorption) > 0.001F) {
             setAbsorption(vanillaAbsorption);
@@ -259,14 +410,87 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
         }
     }
 
-    @Override
-    public void applyMorphine() {
-        morphineTicksLeft = (RAND.nextInt(5) * 20 * 15) + (20 * 210);
+    private boolean isMorphineActive(@Nullable EntityPlayer player) {
+        if (player != null && FirstAid.MORPHINE != null && player.isPotionActive(FirstAid.MORPHINE)) {
+            return true;
+        }
+        return morphineTicksLeft > 0;
     }
 
     @Override
+    @Deprecated
+    public void applyMorphine() {
+        morphineTicksLeft = (RAND.nextInt(5) * 20 * 15) + (20 * 210);
+        needsMorphineUpdate = true;
+    }
+
+    @Override
+    public void applyMorphine(EntityPlayer player) {
+        int duration = (RAND.nextInt(5) * 20 * 15) + (20 * 210);
+        if (player != null && FirstAid.MORPHINE != null) {
+            player.addPotionEffect(FirstAidPotion.createMorphineEffect(duration));
+        } else {
+            morphineTicksLeft = duration;
+        }
+    }
+
+    @Override
+    @Deprecated
     public int getMorphineTicks() {
         return morphineTicksLeft;
+    }
+
+    @Override
+    public int getMorphineTicks(@Nullable EntityPlayer player) {
+        if (player != null && FirstAid.MORPHINE != null) {
+            PotionEffect effect = player.getActivePotionEffect(FirstAid.MORPHINE);
+            if (effect != null) {
+                return effect.getDuration();
+            }
+        }
+        return morphineTicksLeft;
+    }
+
+    @Override
+    public void sleepHeal(EntityPlayer player) {
+        if (sleepBlockTicks > 0) {
+            return;
+        }
+        FirstAidConfig.ExternalHealing healCfg = FirstAid.activeHealingConfig != null ? FirstAid.activeHealingConfig
+            : FirstAidConfig.externalHealing;
+        if (healCfg.sleepHealPercentage <= 0.0D) {
+            return;
+        }
+        CommonUtils.healPlayerByPercentage(healCfg.sleepHealPercentage, this, player);
+        sleepBlockTicks = 20;
+    }
+
+    @Override
+    public void revivePlayer(EntityPlayer player) {
+        if (FirstAidConfig.debug) {
+            CommonUtils.debugLogStacktrace("Reviving player");
+        }
+        player.isDead = false;
+        for (AbstractDamageablePart part : this) {
+            if ((part.canCauseDeath || noCritical) && part.currentHealth <= 0F) {
+                part.currentHealth = 1F;
+            }
+        }
+        if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
+            FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(this, true), (EntityPlayerMP) player);
+        }
+    }
+
+    @Override
+    public void scheduleResync() {
+        if (resyncTimer == -1 || resyncTimer > 3) {
+            resyncTimer = 3;
+        }
+    }
+
+    @Override
+    public boolean hasNoCritical() {
+        return noCritical;
     }
 
     @Override
@@ -316,6 +540,16 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
         if (player != null && (player.isDead || player.getHealth() <= 0F)) {
             return true;
         }
+        if (noCritical) {
+            boolean dead = true;
+            for (AbstractDamageablePart part : this) {
+                if (part.currentHealth > 0F) {
+                    dead = false;
+                    break;
+                }
+            }
+            return dead;
+        }
         if (getCurrentHealth() <= 0F) {
             return true;
         }
@@ -348,10 +582,6 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
     @Override
     @SideOnly(Side.CLIENT)
     public int getMaxRenderSize() {
-        int max = 0;
-        for (AbstractDamageablePart part : this) {
-            max = Math.max(max, (int) (part.getMaxHealth() + part.getAbsorption() + 0.9999F));
-        }
-        return (int) (((max + 1) / 2F) * 9);
+        return FirstAid.proxy.getMaxRenderSize(this);
     }
 }

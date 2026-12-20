@@ -8,16 +8,18 @@ import java.util.Locale;
 import net.minecraft.command.CommandBase;
 import net.minecraft.command.CommandException;
 import net.minecraft.command.ICommandSender;
-import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.command.WrongUsageException;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.DamageSource;
 
 import ichttt.mods.firstaid.FirstAid;
+import ichttt.mods.firstaid.api.damagesystem.AbstractDamageablePart;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
+import ichttt.mods.firstaid.common.damagesystem.distribution.DamageDistribution;
+import ichttt.mods.firstaid.common.damagesystem.distribution.DirectDamageDistribution;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
-import ichttt.mods.firstaid.common.network.MessageReceiveDamage;
-import ichttt.mods.firstaid.common.util.CommonUtils;
+import ichttt.mods.firstaid.common.network.MessageSyncDamageModel;
 
 public class DebugDamageCommand extends CommandBase {
 
@@ -27,67 +29,95 @@ public class DebugDamageCommand extends CommandBase {
     }
 
     @Override
+    public List<String> getCommandAliases() {
+        return Collections.singletonList("damagePart");
+    }
+
+    @Override
+    public String getCommandUsage(ICommandSender sender) {
+        return "/damagePlayerPart <part|ALL> <damage> [debuff]";
+    }
+
+    @Override
     public int getRequiredPermissionLevel() {
         return 2;
     }
 
     @Override
-    public String getCommandUsage(ICommandSender sender) {
-        if (sender instanceof EntityPlayer) {
-            return "/damagePlayerPart <part> <damage> [debuff]";
-        }
-        return "Only usable by players";
-    }
-
-    @Override
     public void processCommand(ICommandSender sender, String[] args) {
-        if (!(sender instanceof EntityPlayer)) {
-            throw new CommandException(getCommandUsage(sender));
+        if (args.length < 2 || args.length > 3) {
+            throw new WrongUsageException(getCommandUsage(sender));
         }
-        if (args.length != 2 && args.length != 3) {
-            throw new CommandException("Missing arguments. Usage: " + getCommandUsage(sender));
+
+        EntityPlayerMP player = getCommandSenderAsPlayer(sender);
+        AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
+        if (damageModel == null) {
+            throw new CommandException("Player has no FirstAid damage model.");
         }
+
+        boolean applyAll = "ALL".equalsIgnoreCase(args[0]);
+        EnumPlayerPart singlePart = null;
+        if (!applyAll) {
+            try {
+                singlePart = EnumPlayerPart.valueOf(args[0].toUpperCase(Locale.ENGLISH));
+            } catch (IllegalArgumentException e) {
+                throw new WrongUsageException("Unknown part: " + args[0]);
+            }
+        }
+
+        float damage;
         try {
-            EnumPlayerPart part = EnumPlayerPart.valueOf(args[0].toUpperCase(Locale.ENGLISH));
-            float damage = Float.parseFloat(args[1]);
-            boolean debuff = true;
-            if (args.length == 3) {
-                debuff = Boolean.parseBoolean(args[2]);
+            damage = Float.parseFloat(args[1]);
+        } catch (NumberFormatException e) {
+            throw new WrongUsageException("Invalid damage number: " + args[1]);
+        }
+        if (Float.isNaN(damage) || Float.isInfinite(damage)) {
+            throw new WrongUsageException("Damage must be a finite number");
+        }
+        if (damage == 0F) {
+            return;
+        }
+
+        boolean debuff = true;
+        if (args.length >= 3) {
+            debuff = parseBoolean(sender, args[2]);
+        }
+
+        EnumPlayerPart[] targets = applyAll ? EnumPlayerPart.VALUES : new EnumPlayerPart[] { singlePart };
+        for (EnumPlayerPart part : targets) {
+            if (damage > 0F) {
+                DamageDistribution.handleDamageTaken(
+                    new DirectDamageDistribution(part, debuff),
+                    damageModel,
+                    damage,
+                    player,
+                    DamageSource.outOfWorld,
+                    false,
+                    false);
+            } else {
+                AbstractDamageablePart damageablePart = damageModel.getFromEnum(part);
+                damageablePart.heal(-damage, player, debuff);
             }
-            EntityPlayer player = (EntityPlayer) sender;
-            AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
-            if (damageModel == null) {
-                throw new CommandException("Unable to resolve damage model for player");
-            }
-            damageModel.getFromEnum(part)
-                .damage(damage, player, debuff);
-            if (player instanceof EntityPlayerMP && FirstAid.NETWORKING != null) {
-                FirstAid.NETWORKING.sendTo(new MessageReceiveDamage(part, damage, 0F), (EntityPlayerMP) player);
-            }
-            if (damageModel.isDead(player)) {
-                player.addChatMessage(new ChatComponentTranslation("death.attack.generic", player.func_145748_c_()));
-                CommonUtils.killPlayer(player, null);
-            }
-        } catch (RuntimeException e) {
-            throw new CommandException(e.toString());
+        }
+
+        if (player.playerNetServerHandler != null) {
+            FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, false), player);
         }
     }
 
     @Override
     public List<String> addTabCompletionOptions(ICommandSender sender, String[] args) {
-        if (!(sender instanceof EntityPlayer)) {
-            return Collections.emptyList();
-        }
         if (args.length == 1) {
-            EnumPlayerPart[] parts = EnumPlayerPart.VALUES;
-            List<String> values = new ArrayList<String>(parts.length);
-            for (EnumPlayerPart part : parts) {
-                values.add(part.toString());
+            List<String> options = new ArrayList<String>(EnumPlayerPart.VALUES.length + 1);
+            options.add("ALL");
+            for (EnumPlayerPart part : EnumPlayerPart.VALUES) {
+                options.add(part.name());
             }
-            return getListOfStringsFromIterableMatchingLastWord(args, values);
-        } else if (args.length == 3) {
-            return getListOfStringsMatchingLastWord(args, "true", "false");
+            return getListOfStringsMatchingLastWord(args, options.toArray(new String[0]));
         }
-        return Collections.emptyList();
+        if (args.length == 3) {
+            return getListOfStringsMatchingLastWord(args, new String[] { "true", "false" });
+        }
+        return null;
     }
 }

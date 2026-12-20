@@ -10,22 +10,19 @@ import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 import io.netty.buffer.ByteBuf;
 
-public class MessageClientUpdate implements IMessage {
+public class MessageClientRequest implements IMessage {
 
     private Type type;
 
-    public MessageClientUpdate() {}
+    public MessageClientRequest() {}
 
-    public MessageClientUpdate(Type type) {
+    public MessageClientRequest(Type type) {
         this.type = type;
     }
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        byte ordinal = buf.readByte();
-        if (ordinal >= 0 && ordinal < Type.TYPES.length) {
-            this.type = Type.TYPES[ordinal];
-        }
+        this.type = Type.VALUES[buf.readByte()];
     }
 
     @Override
@@ -33,18 +30,22 @@ public class MessageClientUpdate implements IMessage {
         buf.writeByte(type.ordinal());
     }
 
+    public Type getType() {
+        return type;
+    }
+
     public enum Type {
 
         TUTORIAL_COMPLETE,
         REQUEST_REFRESH;
 
-        private static final Type[] TYPES = values();
+        public static final Type[] VALUES = values();
     }
 
-    public static class Handler implements IMessageHandler<MessageClientUpdate, IMessage> {
+    public static class Handler implements IMessageHandler<MessageClientRequest, IMessage> {
 
         @Override
-        public IMessage onMessage(MessageClientUpdate message, MessageContext ctx) {
+        public IMessage onMessage(MessageClientRequest message, MessageContext ctx) {
             EntityPlayerMP player = ctx.getServerHandler().playerEntity;
             if (player == null || message.type == null) {
                 return null;
@@ -54,10 +55,12 @@ public class MessageClientUpdate implements IMessage {
                 return null;
             }
             if (message.type == Type.TUTORIAL_COMPLETE) {
-                PlayerDataManager.tutorialDone.add(player.getCommandSenderName());
                 damageModel.hasTutorial = true;
+                PlayerDataManager.tutorialDone.add(player.getCommandSenderName());
             } else if (message.type == Type.REQUEST_REFRESH) {
-                FirstAid.NETWORKING.sendTo(new MessageResync(damageModel), player);
+                if (player.playerNetServerHandler != null) {
+                    FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, true), player);
+                }
             }
             return null;
         }

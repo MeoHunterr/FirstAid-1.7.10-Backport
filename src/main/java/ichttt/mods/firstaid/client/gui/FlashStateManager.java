@@ -15,16 +15,20 @@ public class FlashStateManager {
     }
 
     public boolean update(long worldTime) {
-        if (currentState == 0) {
+        if (isPaused()) {
             return false;
         }
-        if (worldTime - startTime > 150L) {
-            startTime = worldTime;
-            currentState++;
-            if (currentState >= 8) {
-                currentState = 0;
-            }
+        currentState = (int) ((worldTime - startTime) / 150L) + 1;
+        if (currentState >= 8) {
+            currentState = 0;
+        }
+        if (isPaused()) {
+            return false;
         }
         return currentState % 2 == 0;
+    }
+
+    public boolean isPaused() {
+        return currentState == 0;
     }
 }

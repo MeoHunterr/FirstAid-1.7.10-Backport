@@ -198,7 +198,7 @@ public class DebuffAndConfigTest {
         } else {
             assertNotNull("Ratio " + ratio + " must trigger " + potion.getName(), effect);
             assertEquals("Wrong amplifier at ratio " + ratio, expectedAmp.intValue(), effect.getAmplifier());
-            assertEquals(240, effect.getDuration());
+            assertEquals(169, effect.getDuration());
         }
     }
 
