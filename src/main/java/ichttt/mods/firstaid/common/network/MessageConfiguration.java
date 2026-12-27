@@ -13,6 +13,13 @@ import io.netty.buffer.ByteBuf;
 
 public class MessageConfiguration implements IMessage {
 
+    private static final int MAX_OVERRIDE_COUNT = 256;
+    // 34 (DamageSystem) + 24 (InternalHealing) + 30 (ExternalHealing) + 64 (LocationalArmor) + 9 (Ench header)
+    private static final int FIXED_HEADER_BYTES = 161;
+    // scaleMaxHealth + capMaxHealth + vanillaHealthCalculation + useFriendlyRandomDistribution + hardMode +
+    // watchSetHealth
+    private static final int FIXED_TAIL_BYTES = 6;
+
     private NBTTagCompound playerDamageModel;
     private FirstAidConfig.DamageSystem damageSystem;
     private FirstAidConfig.InternalHealing internalHealing;
@@ -45,9 +52,37 @@ public class MessageConfiguration implements IMessage {
         return msg;
     }
 
+    private void clearFields() {
+        this.playerDamageModel = null;
+        this.damageSystem = null;
+        this.internalHealing = null;
+        this.externalHealing = null;
+        this.locationalArmor = null;
+        this.enchantmentHandling = null;
+        this.vanillaHealthCalculation = null;
+        this.scaleMaxHealth = false;
+        this.capMaxHealth = false;
+        this.useFriendlyRandomDistribution = false;
+        this.hardMode = false;
+        this.watchSetHealth = false;
+    }
+
+    public boolean isValid() {
+        return playerDamageModel != null && damageSystem != null
+            && internalHealing != null
+            && externalHealing != null
+            && locationalArmor != null
+            && enchantmentHandling != null
+            && vanillaHealthCalculation != null;
+    }
+
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.playerDamageModel = ByteBufUtils.readTag(buf);
+        clearFields();
+        NBTTagCompound tag = PacketByteBufHelper.readTagSafe(buf);
+        if (tag == null || buf.readableBytes() < FIXED_HEADER_BYTES + FIXED_TAIL_BYTES) {
+            return;
+        }
 
         this.damageSystem = new FirstAidConfig.DamageSystem();
         damageSystem.maxHealthHead = buf.readInt();
@@ -95,16 +130,25 @@ public class MessageConfiguration implements IMessage {
             : FirstAidConfig.ArmorEnchantmentMode.LOCAL_ENCHANTMENTS;
         enchantmentHandling.enchantmentMultiplier = buf.readInt();
         int rawOverrideCount = buf.readInt();
-        int storedCount = rawOverrideCount > 0 ? Math.min(rawOverrideCount, 256) : 0;
-        String[] locs = new String[storedCount];
-        int[] mults = new int[storedCount];
+        if (rawOverrideCount < 0 || rawOverrideCount > MAX_OVERRIDE_COUNT) {
+            FirstAid.LOG.warn("Rejecting MessageConfiguration with invalid override count {}", rawOverrideCount);
+            clearFields();
+            return;
+        }
+        String[] locs = new String[rawOverrideCount];
+        int[] mults = new int[rawOverrideCount];
         for (int i = 0; i < rawOverrideCount; i++) {
-            String loc = ByteBufUtils.readUTF8String(buf);
-            int mult = buf.readInt();
-            if (i < storedCount) {
-                locs[i] = loc;
-                mults[i] = mult;
+            String loc = PacketByteBufHelper.readUtf8Safe(buf, 1024);
+            if (loc == null || buf.readableBytes() < 4) {
+                clearFields();
+                return;
             }
+            locs[i] = loc;
+            mults[i] = buf.readInt();
+        }
+        if (buf.readableBytes() < FIXED_TAIL_BYTES) {
+            clearFields();
+            return;
         }
         enchantmentHandling.overrideEntries.resourceLocation = locs;
         enchantmentHandling.overrideEntries.multiplierOverride = mults;
@@ -118,6 +162,7 @@ public class MessageConfiguration implements IMessage {
         this.useFriendlyRandomDistribution = buf.readBoolean();
         this.hardMode = buf.readBoolean();
         this.watchSetHealth = buf.readBoolean();
+        this.playerDamageModel = tag;
     }
 
     @Override
@@ -162,7 +207,8 @@ public class MessageConfiguration implements IMessage {
         buf.writeInt(enchantmentHandling.enchantmentMultiplier);
         String[] locs = enchantmentHandling.overrideEntries.resourceLocation;
         int[] mults = enchantmentHandling.overrideEntries.multiplierOverride;
-        int count = (locs != null && mults != null) ? Math.min(locs.length, mults.length) : 0;
+        int count = (locs != null && mults != null) ? Math.min(MAX_OVERRIDE_COUNT, Math.min(locs.length, mults.length))
+            : 0;
         buf.writeInt(count);
         for (int i = 0; i < count; i++) {
             ByteBufUtils.writeUTF8String(buf, locs[i] != null ? locs[i] : "");
@@ -229,6 +275,9 @@ public class MessageConfiguration implements IMessage {
 
         @Override
         public IMessage onMessage(MessageConfiguration message, MessageContext ctx) {
+            if (message == null || !message.isValid()) {
+                return null;
+            }
             FirstAid.proxy.handleReceiveConfiguration(message);
             return null;
         }

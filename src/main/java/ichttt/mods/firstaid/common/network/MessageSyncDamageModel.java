@@ -24,7 +24,16 @@ public class MessageSyncDamageModel implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
-        this.playerDamageModel = ByteBufUtils.readTag(buf);
+        this.playerDamageModel = null;
+        this.scaleMaxHealth = false;
+        if (!PacketByteBufHelper.hasReadableTag(buf)) {
+            return;
+        }
+        NBTTagCompound tag = PacketByteBufHelper.readTagSafe(buf);
+        if (tag == null || !buf.isReadable()) {
+            return;
+        }
+        this.playerDamageModel = tag;
         this.scaleMaxHealth = buf.readBoolean();
     }
 
@@ -46,7 +55,7 @@ public class MessageSyncDamageModel implements IMessage {
 
         @Override
         public IMessage onMessage(MessageSyncDamageModel message, MessageContext ctx) {
-            if (message.playerDamageModel != null) {
+            if (message != null && message.playerDamageModel != null) {
                 FirstAid.proxy.handleSyncDamageModel(message.playerDamageModel, message.scaleMaxHealth);
             }
             return null;

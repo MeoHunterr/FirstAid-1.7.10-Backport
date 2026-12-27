@@ -103,7 +103,7 @@ firstaid.config.displaymode.tooltip=控制HUD自动隐藏时长与闪烁行为
 firstaid.config.enableeastereggs=启用彩蛋
 firstaid.config.enableeastereggs.tooltip=在特定节日启用趣味视觉彩蛋
 firstaid.config.enablelowhealthheartbeat=低血量持续心跳声
-firstaid.config.enablelowhealthheartbeat.tooltip=头部或躯干生命值低于等于25%时持续播放心跳声（默认关闭）
+firstaid.config.enablelowhealthheartbeat.tooltip=头部或躯干生命值低于等于25%%时持续播放心跳声（默认关闭）
 firstaid.config.experimental=实验性选项
 firstaid.config.experimental.tooltip=实验性功能设置
 firstaid.config.hardmode=困难模式
@@ -126,3 +126,90 @@ firstaid.config.vanillahealthbarmode=原版血条模式
 firstaid.config.vanillahealthbarmode.tooltip=控制原版血条隐藏、正常显示或高亮最低致命部位
 firstaid.config.vanillahealthcalculation=原版血量计算方式
 firstaid.config.vanillahealthcalculation.tooltip=设置原版生命值如何根据各部位血量计算
+
+firstaid.config.morphinepotionid=吗啡药水ID
+firstaid.config.morphinepotionid.tooltip=吗啡药水效果ID（-1 = 在24..127中自动分配空闲ID），需要重启游戏
+firstaid.config.maxhealthhead=最大生命值（头）
+firstaid.config.maxhealthhead.tooltip=头部最大生命值（2 = 1颗心）
+firstaid.config.maxhealthleftarm=最大生命值（左臂）
+firstaid.config.maxhealthleftarm.tooltip=左臂最大生命值（2 = 1颗心）
+firstaid.config.maxhealthleftleg=最大生命值（左腿）
+firstaid.config.maxhealthleftleg.tooltip=左腿最大生命值（2 = 1颗心）
+firstaid.config.maxhealthleftfoot=最大生命值（左脚）
+firstaid.config.maxhealthleftfoot.tooltip=左脚最大生命值（2 = 1颗心）
+firstaid.config.maxhealthbody=最大生命值（身体）
+firstaid.config.maxhealthbody.tooltip=身体最大生命值（2 = 1颗心）
+firstaid.config.maxhealthrightarm=最大生命值（右臂）
+firstaid.config.maxhealthrightarm.tooltip=右臂最大生命值（2 = 1颗心）
+firstaid.config.maxhealthrightleg=最大生命值（右腿）
+firstaid.config.maxhealthrightleg.tooltip=右腿最大生命值（2 = 1颗心）
+firstaid.config.maxhealthrightfoot=最大生命值（右脚）
+firstaid.config.maxhealthrightfoot.tooltip=右脚最大生命值（2 = 1颗心）
+firstaid.config.causedeathhead=头部致命
+firstaid.config.causedeathhead.tooltip=启用后，头部生命值降至0时玩家死亡
+firstaid.config.causedeathbody=身体致命
+firstaid.config.causedeathbody.tooltip=启用后，身体生命值降至0时玩家死亡
+firstaid.config.headarmormultiplier=头部护甲倍率
+firstaid.config.headarmormultiplier.tooltip=头盔护甲值应用于头部时的倍率
+firstaid.config.headarmoroffset=头部护甲偏移
+firstaid.config.headarmoroffset.tooltip=佩戴头盔时头部获得的固定护甲加成
+firstaid.config.chestarmormultiplier=躯干护甲倍率
+firstaid.config.chestarmormultiplier.tooltip=胸甲护甲值应用于躯干与双臂时的倍率
+firstaid.config.chestarmoroffset=躯干护甲偏移
+firstaid.config.chestarmoroffset.tooltip=穿戴胸甲时躯干与双臂获得的固定护甲加成
+firstaid.config.legsarmormultiplier=腿部护甲倍率
+firstaid.config.legsarmormultiplier.tooltip=护腿护甲值应用于双腿时的倍率
+firstaid.config.legsarmoroffset=腿部护甲偏移
+firstaid.config.legsarmoroffset.tooltip=穿戴护腿时双腿获得的固定护甲加成
+firstaid.config.feetarmormultiplier=脚部护甲倍率
+firstaid.config.feetarmormultiplier.tooltip=靴子护甲值应用于双脚时的倍率
+firstaid.config.feetarmoroffset=脚部护甲偏移
+firstaid.config.feetarmoroffset.tooltip=穿戴靴子时双脚获得的固定护甲加成
+firstaid.config.enchantmentmultiplier=局部附魔倍率
+firstaid.config.enchantmentmultiplier.tooltip=局部护甲附魔保护值的倍率（1..4）
+firstaid.config.overrideresourcelocations=附魔倍率覆盖列表
+firstaid.config.overrideresourcelocations.tooltip=使用自定义局部倍率的附魔名称或ID列表
+firstaid.config.overridemultipliers=附魔覆盖倍率值
+firstaid.config.overridemultipliers.tooltip=与附魔倍率覆盖列表一一对应的自定义倍率（1..4）
+firstaid.config.enabledebuffs=启用减益效果
+firstaid.config.enabledebuffs.tooltip=所有身体部位减益效果的总开关
+firstaid.config.headblindness=头部失明
+firstaid.config.headblindness.tooltip=启用头部受伤时的失明减益
+firstaid.config.headnausea=头部反胃
+firstaid.config.headnausea.tooltip=启用头部受伤时的反胃减益
+firstaid.config.bodynausea=身体反胃
+firstaid.config.bodynausea.tooltip=启用身体受伤时的反胃减益
+firstaid.config.bodyweakness=身体虚弱
+firstaid.config.bodyweakness.tooltip=启用身体低血量时的虚弱减益
+firstaid.config.armsminingfatigue=手臂挖掘疲劳
+firstaid.config.armsminingfatigue.tooltip=启用手臂低血量时的挖掘疲劳减益
+firstaid.config.legsandfeetslowness=腿脚缓慢
+firstaid.config.legsandfeetslowness.tooltip=启用腿部或脚部低血量时的缓慢减益
+firstaid.config.debuffs.head=头部减益条件
+firstaid.config.debuffs.head.tooltip=头部减益触发阈值设置
+firstaid.config.debuffs.body=身体减益条件
+firstaid.config.debuffs.body.tooltip=身体减益触发阈值设置
+firstaid.config.debuffs.arms=手臂减益条件
+firstaid.config.debuffs.arms.tooltip=手臂减益触发阈值设置
+firstaid.config.debuffs.legsandfeet=腿脚减益条件
+firstaid.config.debuffs.legsandfeet.tooltip=腿部与脚部减益触发阈值设置
+firstaid.config.debuffs.head.blindness=头部失明条件
+firstaid.config.debuffs.head.blindness.tooltip=头部失明的伤害阈值与持续时间
+firstaid.config.debuffs.head.nausea=头部反胃条件
+firstaid.config.debuffs.head.nausea.tooltip=头部反胃的伤害阈值与持续时间
+firstaid.config.debuffs.body.nausea=身体反胃条件
+firstaid.config.debuffs.body.nausea.tooltip=身体反胃的伤害阈值与持续时间
+firstaid.config.debuffs.body.weakness=身体虚弱条件
+firstaid.config.debuffs.body.weakness.tooltip=身体虚弱的血量比例阈值与等级
+firstaid.config.debuffs.arms.miningfatigue=手臂挖掘疲劳条件
+firstaid.config.debuffs.arms.miningfatigue.tooltip=手臂挖掘疲劳的血量比例阈值与等级
+firstaid.config.debuffs.legsandfeet.slowness=腿脚缓慢条件
+firstaid.config.debuffs.legsandfeet.slowness.tooltip=腿脚缓慢的血量比例阈值与等级
+firstaid.config.damagetaken=受击伤害阈值
+firstaid.config.damagetaken.tooltip=触发各档受击减益所需伤害（降序排列，2 = 1颗心）
+firstaid.config.debufflength=减益持续时间（刻）
+firstaid.config.debufflength.tooltip=对应各受击伤害阈值的持续刻数
+firstaid.config.healthpercentageleft=剩余血量比例阈值
+firstaid.config.healthpercentageleft.tooltip=触发各档持续减益的剩余血量比例（升序排列，0.0..1.0）
+firstaid.config.debuffstrength=减益强度等级
+firstaid.config.debuffstrength.tooltip=对应各剩余血量比例阈值的药水等级（1 = I级）

@@ -108,7 +108,7 @@ firstaid.config.displaymode.tooltip=Steuert automatisches Ausblenden und Blinkve
 firstaid.config.enableeastereggs=Easter Eggs aktivieren
 firstaid.config.enableeastereggs.tooltip=Aktiviert lustige visuelle Easter Eggs an besonderen Tagen
 firstaid.config.enablelowhealthheartbeat=Herzschlag bei wenig Leben
-firstaid.config.enablelowhealthheartbeat.tooltip=Spielt einen durchgehenden Herzschlag ab, wenn Kopf oder Körper bei <= 25% Leben liegen (standardmäßig aus)
+firstaid.config.enablelowhealthheartbeat.tooltip=Spielt einen durchgehenden Herzschlag ab, wenn Kopf oder Körper bei <= 25%% Leben liegen (standardmäßig aus)
 firstaid.config.enchantmenthandling=Verzauberungsverarbeitung
 firstaid.config.enchantmenthandling.tooltip=Legt fest, wie Rüstungsverzauberungen angewendet werden
 firstaid.config.experimental=Experimentell
@@ -117,7 +117,7 @@ firstaid.config.hardmode=Schwerer Modus
 firstaid.config.hardmode.tooltip=Wenn true, schadet Verhungern nur dem Körper und Ertrinken nur Körper und Kopf statt nicht-kritischen Gliedmaßen
 firstaid.config.overlaymode=Overlay-Modus
 firstaid.config.overlaymode.tooltip=Wählt den HUD-Stil aus (OFF, NUMBERS, HEARTS, PLAYER_MODEL usw.)
-firstaid.config.resistancereductionpercentperlevel=Resistenz-Reduktion pro Stufe (%)
+firstaid.config.resistancereductionpercentperlevel=Resistenz-Reduktion pro Stufe (%%)
 firstaid.config.resistancereductionpercentperlevel.tooltip=Legt die Schadensreduktion pro Resistenz-Trankstufe in Prozent fest (Vanilla: 20)
 firstaid.config.sethealth=setHealth überwachen
 firstaid.config.sethealth.tooltip=Wenn true, werden setHealth-Aufrufe anderer Mods auf dem Server abgefangen
@@ -127,3 +127,90 @@ firstaid.config.vanillahealthbarmode=Vanilla-Lebensleisten-Modus
 firstaid.config.vanillahealthbarmode.tooltip=Steuert, ob die Vanilla-Lebensleiste ausgeblendet, normal oder mit kritischem Pfad hervorgehoben wird
 firstaid.config.vanillahealthcalculation=Vanilla-Lebensberechnung
 firstaid.config.vanillahealthcalculation.tooltip=Legt fest, wie das Vanilla-Leben aus den Körperteilen berechnet wird
+
+firstaid.config.morphinepotionid=Morphium-Trank-ID
+firstaid.config.morphinepotionid.tooltip=Trank-ID für Morphium (-1 = freie ID in 24..127 automatisch zuweisen). Erfordert Neustart
+firstaid.config.maxhealthhead=Maximales Leben (Kopf)
+firstaid.config.maxhealthhead.tooltip=Maximales Leben des Kopfes (2 = 1 Herz)
+firstaid.config.maxhealthleftarm=Maximales Leben (Linker Arm)
+firstaid.config.maxhealthleftarm.tooltip=Maximales Leben des linken Arms (2 = 1 Herz)
+firstaid.config.maxhealthleftleg=Maximales Leben (Linkes Bein)
+firstaid.config.maxhealthleftleg.tooltip=Maximales Leben des linken Beins (2 = 1 Herz)
+firstaid.config.maxhealthleftfoot=Maximales Leben (Linker Fuß)
+firstaid.config.maxhealthleftfoot.tooltip=Maximales Leben des linken Fußes (2 = 1 Herz)
+firstaid.config.maxhealthbody=Maximales Leben (Torso)
+firstaid.config.maxhealthbody.tooltip=Maximales Leben des Torsos (2 = 1 Herz)
+firstaid.config.maxhealthrightarm=Maximales Leben (Rechter Arm)
+firstaid.config.maxhealthrightarm.tooltip=Maximales Leben des rechten Arms (2 = 1 Herz)
+firstaid.config.maxhealthrightleg=Maximales Leben (Rechtes Bein)
+firstaid.config.maxhealthrightleg.tooltip=Maximales Leben des rechten Beins (2 = 1 Herz)
+firstaid.config.maxhealthrightfoot=Maximales Leben (Rechter Fuß)
+firstaid.config.maxhealthrightfoot.tooltip=Maximales Leben des rechten Fußes (2 = 1 Herz)
+firstaid.config.causedeathhead=Kopf kann Tod verursachen
+firstaid.config.causedeathhead.tooltip=Wenn true, stirbt der Spieler, wenn der Kopf 0 Leben erreicht
+firstaid.config.causedeathbody=Torso kann Tod verursachen
+firstaid.config.causedeathbody.tooltip=Wenn true, stirbt der Spieler, wenn der Torso 0 Leben erreicht
+firstaid.config.headarmormultiplier=Kopf-Rüstungsmultiplikator
+firstaid.config.headarmormultiplier.tooltip=Multiplikator für den Helm-Rüstungswert am Kopf
+firstaid.config.headarmoroffset=Kopf-Rüstungsoffset
+firstaid.config.headarmoroffset.tooltip=Fester Rüstungsbonus am Kopf beim Tragen eines Helms
+firstaid.config.chestarmormultiplier=Brust-Rüstungsmultiplikator
+firstaid.config.chestarmormultiplier.tooltip=Multiplikator für den Brustpanzer-Rüstungswert an Torso und Armen
+firstaid.config.chestarmoroffset=Brust-Rüstungsoffset
+firstaid.config.chestarmoroffset.tooltip=Fester Rüstungsbonus an Torso und Armen beim Tragen eines Brustpanzers
+firstaid.config.legsarmormultiplier=Bein-Rüstungsmultiplikator
+firstaid.config.legsarmormultiplier.tooltip=Multiplikator für den Beinschutz-Rüstungswert an den Beinen
+firstaid.config.legsarmoroffset=Bein-Rüstungsoffset
+firstaid.config.legsarmoroffset.tooltip=Fester Rüstungsbonus an den Beinen beim Tragen von Beinschutz
+firstaid.config.feetarmormultiplier=Fuß-Rüstungsmultiplikator
+firstaid.config.feetarmormultiplier.tooltip=Multiplikator für den Stiefel-Rüstungswert an den Füßen
+firstaid.config.feetarmoroffset=Fuß-Rüstungsoffset
+firstaid.config.feetarmoroffset.tooltip=Fester Rüstungsbonus an den Füßen beim Tragen von Stiefeln
+firstaid.config.enchantmentmultiplier=Lokaler Verzauberungsmultiplikator
+firstaid.config.enchantmentmultiplier.tooltip=Multiplikator für lokale Rüstungsverzauberungen (1..4)
+firstaid.config.overrideresourcelocations=Verzauberungs-Ausnahmen (IDs)
+firstaid.config.overrideresourcelocations.tooltip=Verzauberungsnamen oder IDs mit eigenem lokalem Multiplikator
+firstaid.config.overridemultipliers=Verzauberungs-Ausnahmen (Multiplikatoren)
+firstaid.config.overridemultipliers.tooltip=Eigene lokale Multiplikatoren passend zu den Verzauberungs-Ausnahmen (1..4)
+firstaid.config.enabledebuffs=Negative Effekte aktivieren
+firstaid.config.enabledebuffs.tooltip=Hauptschalter für alle Körperteil-Debuffs
+firstaid.config.headblindness=Kopf-Blindheit
+firstaid.config.headblindness.tooltip=Aktiviert Blindheit bei Kopfschaden
+firstaid.config.headnausea=Kopf-Übelkeit
+firstaid.config.headnausea.tooltip=Aktiviert Übelkeit bei Kopfschaden
+firstaid.config.bodynausea=Torso-Übelkeit
+firstaid.config.bodynausea.tooltip=Aktiviert Übelkeit bei Torsoschaden
+firstaid.config.bodyweakness=Torso-Schwäche
+firstaid.config.bodyweakness.tooltip=Aktiviert Schwäche bei niedrigem Torso-Leben
+firstaid.config.armsminingfatigue=Arm-Abbaulähmung
+firstaid.config.armsminingfatigue.tooltip=Aktiviert Abbaulähmung bei niedrigem Arm-Leben
+firstaid.config.legsandfeetslowness=Bein- & Fuß-Langsamkeit
+firstaid.config.legsandfeetslowness.tooltip=Aktiviert Langsamkeit bei niedrigem Bein- oder Fuß-Leben
+firstaid.config.debuffs.head=Kopf-Debuffs
+firstaid.config.debuffs.head.tooltip=Schwellenwerte für Kopf-Debuffs
+firstaid.config.debuffs.body=Torso-Debuffs
+firstaid.config.debuffs.body.tooltip=Schwellenwerte für Torso-Debuffs
+firstaid.config.debuffs.arms=Arm-Debuffs
+firstaid.config.debuffs.arms.tooltip=Schwellenwerte für Arm-Debuffs
+firstaid.config.debuffs.legsandfeet=Bein- & Fuß-Debuffs
+firstaid.config.debuffs.legsandfeet.tooltip=Schwellenwerte für Bein- und Fuß-Debuffs
+firstaid.config.debuffs.head.blindness=Kopf-Blindheit-Bedingungen
+firstaid.config.debuffs.head.blindness.tooltip=Schadensschwellen und Dauer für Kopf-Blindheit
+firstaid.config.debuffs.head.nausea=Kopf-Übelkeit-Bedingungen
+firstaid.config.debuffs.head.nausea.tooltip=Schadensschwellen und Dauer für Kopf-Übelkeit
+firstaid.config.debuffs.body.nausea=Torso-Übelkeit-Bedingungen
+firstaid.config.debuffs.body.nausea.tooltip=Schadensschwellen und Dauer für Torso-Übelkeit
+firstaid.config.debuffs.body.weakness=Torso-Schwäche-Bedingungen
+firstaid.config.debuffs.body.weakness.tooltip=Lebensanteil-Schwellen und Stärken für Torso-Schwäche
+firstaid.config.debuffs.arms.miningfatigue=Arm-Abbaulähmung-Bedingungen
+firstaid.config.debuffs.arms.miningfatigue.tooltip=Lebensanteil-Schwellen und Stärken für Arm-Abbaulähmung
+firstaid.config.debuffs.legsandfeet.slowness=Bein- & Fuß-Langsamkeit-Bedingungen
+firstaid.config.debuffs.legsandfeet.slowness.tooltip=Lebensanteil-Schwellen und Stärken für Bein- und Fuß-Langsamkeit
+firstaid.config.damagetaken=Schadensschwellen
+firstaid.config.damagetaken.tooltip=Benötigter Schaden pro Treffer-Debuff-Stufe (absteigend sortiert, 2 = 1 Herz)
+firstaid.config.debufflength=Debuff-Dauer (Ticks)
+firstaid.config.debufflength.tooltip=Dauer in Ticks passend zu jeder Schadensschwelle
+firstaid.config.healthpercentageleft=Restleben-Schwellen
+firstaid.config.healthpercentageleft.tooltip=Verbleibender Lebensanteil pro dauerhafter Debuff-Stufe (aufsteigend sortiert, 0.0..1.0)
+firstaid.config.debuffstrength=Debuff-Stärken
+firstaid.config.debuffstrength.tooltip=Effektstufe passend zu jeder Restleben-Schwelle (1 = Stufe I)

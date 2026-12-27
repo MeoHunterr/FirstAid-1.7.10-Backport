@@ -49,19 +49,26 @@ public class HealthRenderUtils {
 
     public static void drawHealthString(AbstractDamageablePart damageablePart, int xTranslation, int yTranslation,
         boolean allowSecondLine) {
+        drawHealthString(damageablePart, xTranslation, yTranslation, allowSecondLine, 0);
+    }
+
+    public static void drawHealthString(AbstractDamageablePart damageablePart, int xTranslation, int yTranslation,
+        boolean allowSecondLine, int alpha) {
         Minecraft mc = Minecraft.getMinecraft();
+        int opacity = Math.max(5, Math.min(255, 255 - alpha));
+        int color = (opacity << 24) | 0xFFFFFF;
         float absorption = damageablePart.getAbsorption();
         String text = TEXT_FORMAT.format(damageablePart.currentHealth) + "/" + damageablePart.getMaxHealth();
         if (absorption > 0F) {
             String line2 = "+ " + TEXT_FORMAT.format(absorption);
             if (allowSecondLine) {
-                mc.fontRenderer.drawStringWithShadow(line2, xTranslation, yTranslation + 5, 0xFFFFFF);
+                mc.fontRenderer.drawStringWithShadow(line2, xTranslation, yTranslation + 5, color);
                 yTranslation -= 5;
             } else {
                 text += " " + line2;
             }
         }
-        mc.fontRenderer.drawStringWithShadow(text, xTranslation, yTranslation, 0xFFFFFF);
+        mc.fontRenderer.drawStringWithShadow(text, xTranslation, yTranslation, color);
     }
 
     private static void updatePrev(EnumPlayerPart part, int current, boolean playerDead) {
@@ -97,13 +104,18 @@ public class HealthRenderUtils {
 
     public static void drawHealth(AbstractDamageablePart damageablePart, int xTranslation, int yTranslation, Gui gui,
         boolean allowSecondLine) {
+        drawHealth(damageablePart, xTranslation, yTranslation, gui, allowSecondLine, 0);
+    }
+
+    public static void drawHealth(AbstractDamageablePart damageablePart, int xTranslation, int yTranslation, Gui gui,
+        boolean allowSecondLine, int alpha) {
         int maxHealth = getMaxHearts(damageablePart.getMaxHealth());
         int maxExtraHealth = getMaxHearts(damageablePart.getAbsorption());
         int current = (int) Math.ceil(damageablePart.currentHealth);
         FlashStateManager activeFlashState = Objects.requireNonNull(FLASH_STATES.get(damageablePart.part));
 
         if (drawAsString(damageablePart, allowSecondLine)) {
-            drawHealthString(damageablePart, xTranslation, yTranslation, allowSecondLine);
+            drawHealthString(damageablePart, xTranslation, yTranslation, allowSecondLine, alpha);
             return;
         }
 
@@ -120,11 +132,12 @@ public class HealthRenderUtils {
         }
         boolean low = (current + absorption) < 1.25F;
 
+        float effectiveAlpha = Math.max(5, Math.min(255, 255 - alpha)) / 255.0F;
         mc.getTextureManager()
             .bindTexture(Gui.icons);
         GL11.glPushMatrix();
         try {
-            GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+            GL11.glColor4f(1.0F, 1.0F, 1.0F, effectiveAlpha);
             GL11.glTranslatef(xTranslation, yTranslation, 0.0F);
 
             boolean drawSecondLine = allowSecondLine && (maxHealth + maxExtraHealth) > 4;
@@ -149,9 +162,21 @@ public class HealthRenderUtils {
 
                 GL11.glTranslatef(0.0F, 5.0F, 0.0F);
                 GL11.glPushMatrix();
-                renderLine(regen, low, yTexture, maxHealth2, maxExtraHealth2, current2, absorption2, gui, highlight);
-                regen -= (maxHealth2 + maxExtraHealth);
-                GL11.glPopMatrix();
+                try {
+                    renderLine(
+                        regen,
+                        low,
+                        yTexture,
+                        maxHealth2,
+                        maxExtraHealth2,
+                        current2,
+                        absorption2,
+                        gui,
+                        highlight);
+                    regen -= (maxHealth2 + maxExtraHealth);
+                } finally {
+                    GL11.glPopMatrix();
+                }
                 GL11.glTranslatef(0.0F, -10.0F, 0.0F);
             }
 
@@ -164,7 +189,6 @@ public class HealthRenderUtils {
 
     private static void renderLine(int regen, boolean low, int yTexture, int maxHealth, int maxExtraHearts, int current,
         int absorption, Gui gui, boolean highlight) {
-        GL11.glPushMatrix();
         int totalSlots = Math.max(0, maxHealth + maxExtraHearts);
         int[] shakeOffsets = new int[totalSlots];
         if (low) {
@@ -173,24 +197,31 @@ public class HealthRenderUtils {
             }
         }
 
-        renderMax(regen, shakeOffsets, maxHealth, yTexture, gui, highlight);
-        if (maxExtraHearts > 0) {
-            if (maxHealth != 0) {
-                GL11.glTranslatef(2.0F + 9.0F * maxHealth, 0.0F, 0.0F);
+        GL11.glPushMatrix();
+        try {
+            renderMax(regen, shakeOffsets, maxHealth, yTexture, gui, highlight);
+            if (maxExtraHearts > 0) {
+                if (maxHealth != 0) {
+                    GL11.glTranslatef(2.0F + 9.0F * maxHealth, 0.0F, 0.0F);
+                }
+                renderMax(regen - maxHealth, shakeOffsets, maxExtraHearts, yTexture, gui, false);
             }
-            renderMax(regen - maxHealth, shakeOffsets, maxExtraHearts, yTexture, gui, false);
+        } finally {
+            GL11.glPopMatrix();
         }
-        GL11.glPopMatrix();
 
         GL11.glPushMatrix();
-        GL11.glTranslatef(0.0F, 0.0F, 1.0F);
-        renderCurrentHealth(regen, shakeOffsets, current, yTexture, gui);
-        if (absorption > 0) {
-            int offset = maxHealth * 9 + (maxHealth == 0 ? 0 : 2);
-            GL11.glTranslatef(offset, 0.0F, 0.0F);
-            renderAbsorption(regen - maxHealth, shakeOffsets, absorption, yTexture, gui);
+        try {
+            GL11.glTranslatef(0.0F, 0.0F, 1.0F);
+            renderCurrentHealth(regen, shakeOffsets, current, yTexture, gui);
+            if (absorption > 0) {
+                int offset = maxHealth * 9 + (maxHealth == 0 ? 0 : 2);
+                GL11.glTranslatef(offset, 0.0F, 0.0F);
+                renderAbsorption(regen - maxHealth, shakeOffsets, absorption, yTexture, gui);
+            }
+        } finally {
+            GL11.glPopMatrix();
         }
-        GL11.glPopMatrix();
     }
 
     public static int getMaxHearts(float value) {

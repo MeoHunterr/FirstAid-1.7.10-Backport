@@ -109,14 +109,14 @@ firstaid.config.displaymode.tooltip=Contrôle le masquage automatique et le clig
 firstaid.config.enableeastereggs=Activer les easter eggs
 firstaid.config.enableeastereggs.tooltip=Active les easter eggs visuels lors de dates spéciales
 firstaid.config.enablelowhealthheartbeat=Battement de coeur à faible vie
-firstaid.config.enablelowhealthheartbeat.tooltip=Joue un battement de coeur continu lorsque la tête ou le torse est <= 25% de vie (désactivé par défaut)
+firstaid.config.enablelowhealthheartbeat.tooltip=Joue un battement de coeur continu lorsque la tête ou le torse est <= 25%% de vie (désactivé par défaut)
 firstaid.config.enchantmenthandling=Gestion des enchantements
 firstaid.config.enchantmenthandling.tooltip=Définit comment les enchantements d'armure sont calculés
 firstaid.config.hardmode=Mode difficile
 firstaid.config.hardmode.tooltip=Si activé, la faim ne blesse que le torse et la noyade uniquement le torse et la tête
 firstaid.config.overlaymode=Mode de superposition
 firstaid.config.overlaymode.tooltip=Choisit le style du HUD (OFF, NUMBERS, HEARTS, PLAYER_MODEL, etc.)
-firstaid.config.resistancereductionpercentperlevel=Réduction de Résistance par niveau (%)
+firstaid.config.resistancereductionpercentperlevel=Réduction de Résistance par niveau (%%)
 firstaid.config.resistancereductionpercentperlevel.tooltip=Pourcentage de dégâts réduits par niveau de potion de Résistance (vanilla : 20)
 firstaid.config.sethealth=Surveiller setHealth
 firstaid.config.sethealth.tooltip=Si activé, capture les appels setHealth d'autres mods côté serveur
@@ -126,3 +126,90 @@ firstaid.config.vanillahealthbarmode=Mode de la barre de vie vanilla
 firstaid.config.vanillahealthbarmode.tooltip=Masque, affiche normalement ou met en évidence la partie critique la plus basse sur la barre vanilla
 firstaid.config.vanillahealthcalculation=Calcul de la vie vanilla
 firstaid.config.vanillahealthcalculation.tooltip=Définit comment la vie vanilla est calculée à partir des membres
+
+firstaid.config.morphinepotionid=ID de potion de Morphine
+firstaid.config.morphinepotionid.tooltip=ID de potion pour la Morphine (-1 = attribution automatique dans 24..127). Redémarrage requis
+firstaid.config.maxhealthhead=Vie max (Tête)
+firstaid.config.maxhealthhead.tooltip=Vie maximale de la tête (2 = 1 coeur)
+firstaid.config.maxhealthleftarm=Vie max (Bras Gauche)
+firstaid.config.maxhealthleftarm.tooltip=Vie maximale du bras gauche (2 = 1 coeur)
+firstaid.config.maxhealthleftleg=Vie max (Jambe Gauche)
+firstaid.config.maxhealthleftleg.tooltip=Vie maximale de la jambe gauche (2 = 1 coeur)
+firstaid.config.maxhealthleftfoot=Vie max (Pied Gauche)
+firstaid.config.maxhealthleftfoot.tooltip=Vie maximale du pied gauche (2 = 1 coeur)
+firstaid.config.maxhealthbody=Vie max (Corps)
+firstaid.config.maxhealthbody.tooltip=Vie maximale du corps (2 = 1 coeur)
+firstaid.config.maxhealthrightarm=Vie max (Bras Droit)
+firstaid.config.maxhealthrightarm.tooltip=Vie maximale du bras droit (2 = 1 coeur)
+firstaid.config.maxhealthrightleg=Vie max (Jambe Droite)
+firstaid.config.maxhealthrightleg.tooltip=Vie maximale de la jambe droite (2 = 1 coeur)
+firstaid.config.maxhealthrightfoot=Vie max (Pied Droit)
+firstaid.config.maxhealthrightfoot.tooltip=Vie maximale du pied droit (2 = 1 coeur)
+firstaid.config.causedeathhead=La tête peut causer la mort
+firstaid.config.causedeathhead.tooltip=Si activé, la mort survient lorsque la tête atteint 0 PV
+firstaid.config.causedeathbody=Le corps peut causer la mort
+firstaid.config.causedeathbody.tooltip=Si activé, la mort survient lorsque le corps atteint 0 PV
+firstaid.config.headarmormultiplier=Multiplicateur d'armure (Tête)
+firstaid.config.headarmormultiplier.tooltip=Multiplicateur appliqué à la valeur d'armure du casque pour la tête
+firstaid.config.headarmoroffset=Décalage d'armure (Tête)
+firstaid.config.headarmoroffset.tooltip=Bonus d'armure fixe ajouté à la tête avec un casque
+firstaid.config.chestarmormultiplier=Multiplicateur d'armure (Torse)
+firstaid.config.chestarmormultiplier.tooltip=Multiplicateur appliqué au plastron pour le torse et les bras
+firstaid.config.chestarmoroffset=Décalage d'armure (Torse)
+firstaid.config.chestarmoroffset.tooltip=Bonus d'armure fixe ajouté au torse et aux bras avec un plastron
+firstaid.config.legsarmormultiplier=Multiplicateur d'armure (Jambes)
+firstaid.config.legsarmormultiplier.tooltip=Multiplicateur appliqué aux jambières pour les jambes
+firstaid.config.legsarmoroffset=Décalage d'armure (Jambes)
+firstaid.config.legsarmoroffset.tooltip=Bonus d'armure fixe ajouté aux jambes avec des jambières
+firstaid.config.feetarmormultiplier=Multiplicateur d'armure (Pieds)
+firstaid.config.feetarmormultiplier.tooltip=Multiplicateur appliqué aux bottes pour les pieds
+firstaid.config.feetarmoroffset=Décalage d'armure (Pieds)
+firstaid.config.feetarmoroffset.tooltip=Bonus d'armure fixe ajouté aux pieds avec des bottes
+firstaid.config.enchantmentmultiplier=Multiplicateur d'enchantement local
+firstaid.config.enchantmentmultiplier.tooltip=Multiplicateur pour la protection locale des enchantements d'armure (1..4)
+firstaid.config.overrideresourcelocations=Exceptions d'enchantement (IDs)
+firstaid.config.overrideresourcelocations.tooltip=Noms ou IDs d'enchantements utilisant un multiplicateur local personnalisé
+firstaid.config.overridemultipliers=Multiplicateurs des exceptions
+firstaid.config.overridemultipliers.tooltip=Multiplicateurs locaux personnalisés associés aux exceptions d'enchantement (1..4)
+firstaid.config.enabledebuffs=Activer les débuffs
+firstaid.config.enabledebuffs.tooltip=Interrupteur principal pour tous les débuffs de parties du corps
+firstaid.config.headblindness=Cécité (Tête)
+firstaid.config.headblindness.tooltip=Active la cécité lors des dégâts à la tête
+firstaid.config.headnausea=Nausée (Tête)
+firstaid.config.headnausea.tooltip=Active la nausée lors des dégâts à la tête
+firstaid.config.bodynausea=Nausée (Corps)
+firstaid.config.bodynausea.tooltip=Active la nausée lors des dégâts au corps
+firstaid.config.bodyweakness=Faiblesse (Corps)
+firstaid.config.bodyweakness.tooltip=Active la faiblesse lorsque la vie du corps est basse
+firstaid.config.armsminingfatigue=Fatigue de minage (Bras)
+firstaid.config.armsminingfatigue.tooltip=Active la fatigue de minage lorsque la vie des bras est basse
+firstaid.config.legsandfeetslowness=Lenteur (Jambes et Pieds)
+firstaid.config.legsandfeetslowness.tooltip=Active la lenteur lorsque la vie des jambes ou pieds est basse
+firstaid.config.debuffs.head=Débuffs de la tête
+firstaid.config.debuffs.head.tooltip=Seuils de déclenchement des débuffs de la tête
+firstaid.config.debuffs.body=Débuffs du corps
+firstaid.config.debuffs.body.tooltip=Seuils de déclenchement des débuffs du corps
+firstaid.config.debuffs.arms=Débuffs des bras
+firstaid.config.debuffs.arms.tooltip=Seuils de déclenchement des débuffs des bras
+firstaid.config.debuffs.legsandfeet=Débuffs des jambes et pieds
+firstaid.config.debuffs.legsandfeet.tooltip=Seuils de déclenchement des débuffs des jambes et pieds
+firstaid.config.debuffs.head.blindness=Conditions de cécité (Tête)
+firstaid.config.debuffs.head.blindness.tooltip=Seuils de dégâts et durées pour la cécité de la tête
+firstaid.config.debuffs.head.nausea=Conditions de nausée (Tête)
+firstaid.config.debuffs.head.nausea.tooltip=Seuils de dégâts et durées pour la nausée de la tête
+firstaid.config.debuffs.body.nausea=Conditions de nausée (Corps)
+firstaid.config.debuffs.body.nausea.tooltip=Seuils de dégâts et durées pour la nausée du corps
+firstaid.config.debuffs.body.weakness=Conditions de faiblesse (Corps)
+firstaid.config.debuffs.body.weakness.tooltip=Seuils de ratio de vie et niveaux pour la faiblesse du corps
+firstaid.config.debuffs.arms.miningfatigue=Conditions de fatigue (Bras)
+firstaid.config.debuffs.arms.miningfatigue.tooltip=Seuils de ratio de vie et niveaux pour la fatigue de minage des bras
+firstaid.config.debuffs.legsandfeet.slowness=Conditions de lenteur (Jambes/Pieds)
+firstaid.config.debuffs.legsandfeet.slowness.tooltip=Seuils de ratio de vie et niveaux pour la lenteur des jambes et pieds
+firstaid.config.damagetaken=Seuils de dégâts subis
+firstaid.config.damagetaken.tooltip=Dégâts requis pour déclencher chaque palier (ordre décroissant, 2 = 1 coeur)
+firstaid.config.debufflength=Durées des débuffs (ticks)
+firstaid.config.debufflength.tooltip=Durée en ticks correspondant à chaque seuil de dégâts subis
+firstaid.config.healthpercentageleft=Seuils de ratio de vie restante
+firstaid.config.healthpercentageleft.tooltip=Ratio de vie restante pour chaque palier de débuff constant (ordre croissant, 0.0..1.0)
+firstaid.config.debuffstrength=Puissances des débuffs
+firstaid.config.debuffstrength.tooltip=Niveau d'effet correspondant à chaque seuil de ratio de vie (1 = niveau I)

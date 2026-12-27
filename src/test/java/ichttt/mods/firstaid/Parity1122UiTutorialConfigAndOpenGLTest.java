@@ -36,6 +36,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.client.gui.FirstaidIngameGui;
@@ -126,6 +127,7 @@ public class Parity1122UiTutorialConfigAndOpenGLTest {
         MessageContext ctx = TestHarness.createServerContext(player);
         new MessageClientRequest.Handler()
             .onMessage(new MessageClientRequest(MessageClientRequest.Type.TUTORIAL_COMPLETE), ctx);
+        EventHandler.INSTANCE.onServerTick(new TickEvent.ServerTickEvent(TickEvent.Phase.START));
 
         assertTrue("TUTORIAL_COMPLETE packet must set model.hasTutorial = true", model.hasTutorial);
         assertTrue(

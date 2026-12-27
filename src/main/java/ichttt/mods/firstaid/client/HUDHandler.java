@@ -202,9 +202,9 @@ public class HUDHandler implements IResourceManagerReloadListener {
                             mc.fontRenderer.drawStringWithShadow(label, 0, 0, textColor);
                         }
                         if (FirstAidConfig.overlay.overlayMode == FirstAidConfig.Overlay.OverlayMode.NUMBERS) {
-                            HealthRenderUtils.drawHealthString(part, xTranslation, 0, false);
+                            HealthRenderUtils.drawHealthString(part, xTranslation, 0, false, alpha);
                         } else {
-                            HealthRenderUtils.drawHealth(part, xTranslation, 0, gui, false);
+                            HealthRenderUtils.drawHealth(part, xTranslation, 0, gui, false, alpha);
                         }
                         GL11.glTranslatef(0.0F, 10.0F, 0.0F);
                     }

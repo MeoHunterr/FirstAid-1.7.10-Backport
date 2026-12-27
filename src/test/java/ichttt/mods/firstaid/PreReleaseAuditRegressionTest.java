@@ -28,6 +28,7 @@ import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
 import ichttt.mods.firstaid.common.EventHandler;
+import ichttt.mods.firstaid.common.damagesystem.PlayerDamageModel;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 import ichttt.mods.firstaid.common.network.MessageApplyHealingItem;
 import ichttt.mods.firstaid.common.network.MessageClientRequest;
@@ -83,16 +84,26 @@ public class PreReleaseAuditRegressionTest {
             FirstAid.proxy = previousProxy;
         }
 
-        String clientProxy = new String(
-            Files.readAllBytes(Paths.get("src/main/java/ichttt/mods/firstaid/ClientProxy.java")),
-            StandardCharsets.UTF_8);
-        assertTrue(
-            "ClientProxy.handleUpdatePart must defensively reject non-finite values",
-            clientProxy.contains("Float.isInfinite(currentHealth)")
-                && clientProxy.contains("Float.isInfinite(absorption)"));
-        assertTrue(
-            "ClientProxy.handleUpdatePart must clamp synced currentHealth to the applied maxHealth",
-            clientProxy.contains("Math.min(damageablePart.getMaxHealth(), currentHealth)"));
+        // Execute real part-update validation and clamping helper used by ClientProxy.handleUpdatePart
+        AbstractPlayerDamageModel model = PlayerDamageModel.create();
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 4, 0F, Float.POSITIVE_INFINITY));
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 4, Float.POSITIVE_INFINITY, 2F));
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 4, 0F, Float.NaN));
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 4, Float.NaN, 2F));
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 4, -1F, 2F));
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 4, 0F, -1F));
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 0, 0F, 2F));
+        assertFalse(MessageUpdatePart.applyPartUpdate(model, null, 4, 0F, 2F));
+        assertEquals(4.0F, model.HEAD.currentHealth, 0.0001F);
+
+        assertTrue(MessageUpdatePart.applyPartUpdate(model, EnumPlayerPart.HEAD, 6, 1.5F, 99.0F));
+        assertEquals(6, model.HEAD.getMaxHealth());
+        assertEquals(1.5F, model.HEAD.getAbsorption(), 0.0001F);
+        assertEquals(
+            "applyPartUpdate must clamp synced currentHealth to applied maxHealth",
+            6.0F,
+            model.HEAD.currentHealth,
+            0.0001F);
     }
 
     @Test

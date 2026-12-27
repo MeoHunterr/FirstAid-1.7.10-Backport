@@ -27,6 +27,7 @@ public class GuiTutorial extends GuiScreen {
     private final AbstractPlayerDamageModel demoModel;
     private int guiTop;
     private final TutorialAction action;
+    private boolean tutorialCompleted = false;
 
     @SuppressWarnings("deprecation")
     public GuiTutorial() {
@@ -97,14 +98,23 @@ public class GuiTutorial extends GuiScreen {
     }
 
     private void completeTutorial() {
-        if (this.mc.thePlayer != null) {
+        if (this.tutorialCompleted) {
+            return;
+        }
+        this.tutorialCompleted = true;
+        if (this.mc != null && this.mc.thePlayer != null) {
             AbstractPlayerDamageModel realModel = PlayerDataManager.getDamageModel(this.mc.thePlayer);
             if (realModel != null) {
                 realModel.hasTutorial = true;
             }
-            PlayerDataManager.tutorialDone.add(this.mc.thePlayer.getCommandSenderName());
+            String name = this.mc.thePlayer.getCommandSenderName();
+            if (name != null) {
+                PlayerDataManager.tutorialDone.add(name);
+            }
         }
-        FirstAid.NETWORKING.sendToServer(new MessageClientRequest(MessageClientRequest.Type.TUTORIAL_COMPLETE));
+        if (FirstAid.NETWORKING != null) {
+            FirstAid.NETWORKING.sendToServer(new MessageClientRequest(MessageClientRequest.Type.TUTORIAL_COMPLETE));
+        }
     }
 
     public void drawOffsetString(String s, int yOffset) {
@@ -159,6 +169,7 @@ public class GuiTutorial extends GuiScreen {
 
     @Override
     public void onGuiClosed() {
+        completeTutorial();
         GuiHealthScreen.isOpen = false;
         super.onGuiClosed();
     }

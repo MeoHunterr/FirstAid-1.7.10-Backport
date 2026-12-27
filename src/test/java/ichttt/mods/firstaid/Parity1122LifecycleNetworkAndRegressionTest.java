@@ -3,6 +3,7 @@ package ichttt.mods.firstaid;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -34,6 +35,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import cpw.mods.fml.common.gameevent.PlayerEvent.PlayerRespawnEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.ByteBufUtils;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
@@ -324,11 +326,11 @@ public class Parity1122LifecycleNetworkAndRegressionTest {
         MessageConfiguration decoded = new MessageConfiguration();
         decoded.fromBytes(buf);
 
-        assertEquals(
-            "Audit #25 (Low): overrideCount > 256 must still drain all wire entries so buffer is fully consumed",
-            0,
-            buf.readableBytes());
-        assertEquals(FirstAidConfig.VanillaHealthCalculationMode.MIN_CRITICAL, decoded.getVanillaHealthCalculation());
+        assertFalse(
+            "Phase 9E-2 (Audit 9D 1.4): overrideCount > 256 must be rejected without unbounded wire looping",
+            decoded.isValid());
+        assertNull(decoded.getDamageSystem());
+        assertNull(decoded.getVanillaHealthCalculation());
     }
 
     @Test
@@ -412,6 +414,7 @@ public class Parity1122LifecycleNetworkAndRegressionTest {
         healerPlayer.inventory.setInventorySlotContents(0, new ItemStack(FirstAidItems.BANDAGE, 1));
         MessageContext ctx = TestHarness.createServerContext(healerPlayer);
         new MessageApplyHealingItem.Handler().onMessage(new MessageApplyHealingItem(EnumPlayerPart.HEAD), ctx);
+        EventHandler.INSTANCE.onServerTick(new TickEvent.ServerTickEvent(TickEvent.Phase.START));
         assertNotNull(healerModel.HEAD.activeHealer);
         assertNotNull(healerModel.HEAD.activeHealer.stack);
         assertTrue(healerModel.HEAD.activeHealer.stack.stackSize >= 1);

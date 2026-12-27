@@ -39,6 +39,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.storage.WorldInfo;
 import net.minecraftforge.common.IExtendedEntityProperties;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.oredict.OreDictionary;
 
@@ -55,6 +56,7 @@ import cpw.mods.fml.common.network.simpleimpl.SimpleNetworkWrapper;
 import cpw.mods.fml.relauncher.FMLInjectionData;
 import cpw.mods.fml.relauncher.FMLRelaunchLog;
 import cpw.mods.fml.relauncher.Side;
+import ichttt.mods.firstaid.common.EventHandler;
 import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.apiimpl.FirstAidRegistryImpl;
 import ichttt.mods.firstaid.common.apiimpl.RegistryManager;
@@ -277,6 +279,8 @@ public final class TestHarness {
         RegistryManager.registerDefaults();
 
         PlayerDataManager.tutorialDone.clear();
+        EventHandler.INSTANCE.clearPendingDeathRespawns();
+        EventHandler.INSTANCE.clearServerTasks();
         FirstAid.NETWORKING = NETWORK;
         NETWORK.clear();
     }
@@ -298,6 +302,7 @@ public final class TestHarness {
         handler.playerEntity = player;
         player.playerNetServerHandler = handler;
         player.chatMessages = new ArrayList<IChatComponent>();
+        player.statsAdded = new HashMap<StatBase, Integer>();
         return player;
     }
 
@@ -306,6 +311,12 @@ public final class TestHarness {
         initCommonPlayerFields(player, world, name);
         player.chatMessages = new ArrayList<IChatComponent>();
         return player;
+    }
+
+    public static FakePlayer createFakePlayer(World world, String name) {
+        FakePlayer fake = allocate(FakePlayer.class);
+        initCommonPlayerFields(fake, world, name);
+        return fake;
     }
 
     private static void initCommonPlayerFields(EntityPlayer player, World world, String name) {
@@ -411,13 +422,30 @@ public final class TestHarness {
     public static class TestPlayerMP extends EntityPlayerMP {
 
         public List<IChatComponent> chatMessages;
+        public Map<StatBase, Integer> statsAdded;
+        public int deathCalls;
+        public DamageSource lastDeathSource;
 
         private TestPlayerMP() {
             super(null, null, null, null);
         }
 
         @Override
-        public void addStat(StatBase stat, int amount) {}
+        public void addStat(StatBase stat, int amount) {
+            if (statsAdded != null && stat != null) {
+                Integer prev = statsAdded.get(stat);
+                statsAdded.put(stat, Integer.valueOf((prev == null ? 0 : prev.intValue()) + amount));
+            }
+        }
+
+        @Override
+        public void onDeath(DamageSource source) {
+            if (net.minecraftforge.common.ForgeHooks.onLivingDeath(this, source)) {
+                return;
+            }
+            deathCalls++;
+            lastDeathSource = source;
+        }
 
         @Override
         public void addChatMessage(IChatComponent component) {

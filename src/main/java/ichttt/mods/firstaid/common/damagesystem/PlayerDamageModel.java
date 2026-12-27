@@ -1,6 +1,7 @@
 package ichttt.mods.firstaid.common.damagesystem;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -15,6 +16,7 @@ import javax.annotation.Nullable;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.world.World;
@@ -51,6 +53,8 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
     private float prevAbsorption = 0F;
     private boolean absorptionLoadedFromNbt = false;
     private float prevScaleFactor = 0F;
+    private long lastHealApplyTick = Long.MIN_VALUE;
+    private long lastRefreshRequestTick = Long.MIN_VALUE;
     private final boolean noCritical;
     private final Set<SharedDebuff> sharedDebuffs = new HashSet<SharedDebuff>();
 
@@ -218,7 +222,17 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
 
         if (FirstAid.MORPHINE != null && !needsMorphineUpdate) {
             PotionEffect morphineEffect = player.getActivePotionEffect(FirstAid.MORPHINE);
-            morphineTicksLeft = morphineEffect == null ? 0 : morphineEffect.getDuration();
+            if (morphineEffect != null) {
+                if (!world.isRemote) {
+                    List<ItemStack> curativeItems = morphineEffect.getCurativeItems();
+                    if (curativeItems == null || !curativeItems.isEmpty()) {
+                        morphineEffect.setCurativeItems(Collections.<ItemStack>emptyList());
+                    }
+                }
+                morphineTicksLeft = morphineEffect.getDuration();
+            } else {
+                morphineTicksLeft = 0;
+            }
         }
         boolean morphineActive = isMorphineActive(player);
         boolean tickDebuffs = !morphineActive && FirstAidConfig.debuffs.enableDebuffs;
@@ -305,10 +319,14 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
 
     @Override
     public void runScaleLogic(EntityPlayer player) {
-        if (!FirstAid.scaleMaxHealth) {
+        if (!FirstAid.scaleMaxHealth || player == null) {
             return;
         }
-        float globalFactor = player.getMaxHealth() / 20F;
+        float maxHealth = player.getMaxHealth();
+        if (Float.isNaN(maxHealth) || Float.isInfinite(maxHealth) || maxHealth <= 0F) {
+            return;
+        }
+        float globalFactor = maxHealth / 20F;
         if (prevScaleFactor != globalFactor) {
             if (FirstAidConfig.debug) {
                 FirstAid.LOG.info("Starting health scaling factor {} -> {}", prevScaleFactor, globalFactor);
@@ -372,6 +390,9 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
                 }
             }
             prevScaleFactor = globalFactor;
+            if (player.worldObj != null && !player.worldObj.isRemote) {
+                scheduleResync();
+            }
         }
     }
 
@@ -479,6 +500,24 @@ public class PlayerDamageModel extends AbstractPlayerDamageModel {
         if (player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
             FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(this, true), (EntityPlayerMP) player);
         }
+    }
+
+    public boolean tryAcquireHealApplyCooldown(long worldTime, long requiredTicks) {
+        if (lastHealApplyTick != Long.MIN_VALUE && worldTime >= lastHealApplyTick
+            && (worldTime - lastHealApplyTick) < requiredTicks) {
+            return false;
+        }
+        lastHealApplyTick = worldTime;
+        return true;
+    }
+
+    public boolean tryAcquireRefreshRequestCooldown(long worldTime, long cooldownTicks) {
+        if (lastRefreshRequestTick != Long.MIN_VALUE && worldTime >= lastRefreshRequestTick
+            && (worldTime - lastRefreshRequestTick) < cooldownTicks) {
+            return false;
+        }
+        lastRefreshRequestTick = worldTime;
+        return true;
     }
 
     @Override

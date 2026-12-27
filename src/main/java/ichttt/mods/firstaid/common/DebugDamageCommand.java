@@ -93,7 +93,8 @@ public class DebugDamageCommand extends CommandBase {
                     player,
                     DamageSource.outOfWorld,
                     false,
-                    false);
+                    false,
+                    true);
             } else {
                 AbstractDamageablePart damageablePart = damageModel.getFromEnum(part);
                 damageablePart.heal(-damage, player, debuff);

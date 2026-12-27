@@ -3,6 +3,8 @@ package ichttt.mods.firstaid.common;
 import java.util.Collections;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.player.EntityPlayer;
@@ -13,7 +15,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.EntityEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -48,9 +49,62 @@ import ichttt.mods.firstaid.common.util.PlayerSizeHelper;
 public class EventHandler {
 
     public static final EventHandler INSTANCE = new EventHandler();
+    public static final int MAX_SERVER_TASKS = 4096;
 
     private final Set<String> pendingDeathRespawns = Collections
         .newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    private final ConcurrentLinkedQueue<Runnable> serverTaskQueue = new ConcurrentLinkedQueue<Runnable>();
+    private final AtomicInteger serverTaskCount = new AtomicInteger(0);
+
+    public boolean scheduleServerTask(Runnable task) {
+        if (task == null) {
+            return false;
+        }
+        int current;
+        do {
+            current = serverTaskCount.get();
+            if (current >= MAX_SERVER_TASKS) {
+                FirstAid.LOG.debug("Server task queue full ({}), dropping network task", MAX_SERVER_TASKS);
+                return false;
+            }
+        } while (!serverTaskCount.compareAndSet(current, current + 1));
+        serverTaskQueue.add(task);
+        return true;
+    }
+
+    public void drainServerTasks() {
+        int processed = 0;
+        Runnable task;
+        while (processed < MAX_SERVER_TASKS && (task = serverTaskQueue.poll()) != null) {
+            serverTaskCount.decrementAndGet();
+            processed++;
+            try {
+                task.run();
+            } catch (Exception e) {
+                FirstAid.LOG.error("Error executing scheduled server network task", e);
+            }
+        }
+    }
+
+    public void clearServerTasks() {
+        while (serverTaskQueue.poll() != null) {
+            serverTaskCount.decrementAndGet();
+        }
+        if (serverTaskQueue.isEmpty()) {
+            serverTaskCount.set(0);
+        }
+    }
+
+    public int getPendingServerTaskCount() {
+        return Math.max(0, serverTaskCount.get());
+    }
+
+    @SubscribeEvent
+    public void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.START) {
+            drainServerTasks();
+        }
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onLivingHurt(LivingHurtEvent event) {
@@ -95,11 +149,13 @@ public class EventHandler {
                 FirstAid.NETWORKING.sendTo(new MessageSyncDamageModel(damageModel, false), (EntityPlayerMP) player);
             }
             event.setCanceled(true);
-            CommonUtils.killPlayer(player, source);
+            CommonUtils.killPlayer(player, source, false);
             return;
         }
 
-        boolean addStat = amountToDamage < 3.4028235E37F;
+        if (!source.isUnblockable() && player.isBlocking() && amountToDamage > 0.0F) {
+            amountToDamage = (1.0F + amountToDamage) * 0.5F;
+        }
 
         // 1. Check explicit static/dynamic registry binding FIRST (preserves Bug #11)
         IDamageDistribution damageDistribution = FirstAidRegistryImpl.INSTANCE.getDamageDistributionForSource(source);
@@ -126,7 +182,7 @@ public class EventHandler {
         }
 
         DamageDistribution
-            .handleDamageTaken(damageDistribution, damageModel, amountToDamage, player, source, addStat, true);
+            .handleDamageTaken(damageDistribution, damageModel, amountToDamage, player, source, false, true, false);
 
         event.setCanceled(true);
         if (!damageModel.isDead(player)) {
@@ -193,16 +249,6 @@ public class EventHandler {
             }
         }
         return false;
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public void onLivingDeath(LivingDeathEvent event) {
-        EntityLivingBase entityLiving = event.entityLiving;
-        if (entityLiving instanceof EntityPlayer && !(entityLiving instanceof FakePlayer)
-            && entityLiving.worldObj != null
-            && !entityLiving.worldObj.isRemote) {
-            PlayerDataManager.clearPlayer((EntityPlayer) entityLiving);
-        }
     }
 
     @SubscribeEvent
@@ -290,6 +336,7 @@ public class EventHandler {
             String name = event.player.getCommandSenderName();
             if (name != null) {
                 pendingDeathRespawns.remove(name);
+                PlayerDataManager.tutorialDone.remove(name);
             }
         }
     }

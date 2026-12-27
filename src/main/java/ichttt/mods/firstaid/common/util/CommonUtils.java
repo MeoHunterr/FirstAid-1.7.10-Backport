@@ -49,14 +49,22 @@ public class CommonUtils {
     }
 
     public static void killPlayer(@Nonnull EntityPlayer player, @Nullable DamageSource source) {
+        killPlayer(player, source, false);
+    }
+
+    public static void killPlayer(@Nonnull EntityPlayer player, @Nullable DamageSource source, boolean triggerOnDeath) {
         if (player.worldObj != null && player.worldObj.isRemote) {
             FirstAid.LOG.warn("CommonUtils.killPlayer called on client side for {}", player.getCommandSenderName());
         }
+        boolean wasAlive = !player.isDead && player.getHealth() > 0F;
         DataWatcherWrapper wrapper = DataWatcherWrapper.getWrapper(player);
         if (wrapper != null) {
             wrapper.setHealthDirect(0F);
         } else {
             player.setHealth(0F);
+        }
+        if (triggerOnDeath && wasAlive && !player.isDead && (player.worldObj == null || !player.worldObj.isRemote)) {
+            player.onDeath(source != null ? source : DamageSource.generic);
         }
     }
 

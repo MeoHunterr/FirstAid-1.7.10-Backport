@@ -24,6 +24,7 @@ import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import org.junit.Before;
 import org.junit.Test;
 
+import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import ichttt.mods.firstaid.api.IDamageDistribution;
 import ichttt.mods.firstaid.api.damagesystem.AbstractDamageablePart;
@@ -153,6 +154,7 @@ public class CriticalAndHighRegressionTest {
 
         MessageContext ctx = TestHarness.createServerContext(player);
         new MessageApplyHealingItem.Handler().onMessage(new MessageApplyHealingItem(EnumPlayerPart.HEAD), ctx);
+        EventHandler.INSTANCE.onServerTick(new TickEvent.ServerTickEvent(TickEvent.Phase.START));
 
         AbstractPartHealer active = model.HEAD.activeHealer;
         assertNotNull("activeHealer must be attached to HEAD", active);

@@ -5,6 +5,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import ichttt.mods.firstaid.FirstAid;
 import ichttt.mods.firstaid.api.damagesystem.AbstractDamageablePart;
+import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
 import io.netty.buffer.ByteBuf;
 
@@ -33,6 +34,10 @@ public class MessageUpdatePart implements IMessage {
 
     @Override
     public void fromBytes(ByteBuf buf) {
+        if (buf.readableBytes() < 13) {
+            this.id = -1;
+            return;
+        }
         this.id = buf.readByte();
         this.maxHealth = buf.readInt();
         this.absorption = buf.readFloat();
@@ -63,11 +68,31 @@ public class MessageUpdatePart implements IMessage {
         return currentHealth;
     }
 
+    public static boolean applyPartUpdate(AbstractPlayerDamageModel damageModel, EnumPlayerPart part, int maxHealth,
+        float absorption, float currentHealth) {
+        if (damageModel == null || part == null
+            || maxHealth <= 0
+            || Float.isNaN(absorption)
+            || Float.isInfinite(absorption)
+            || absorption < 0F
+            || Float.isNaN(currentHealth)
+            || Float.isInfinite(currentHealth)
+            || currentHealth < 0F) {
+            return false;
+        }
+        AbstractDamageablePart damageablePart = damageModel.getFromEnum(part);
+        damageablePart.setMaxHealth(maxHealth);
+        damageablePart.setAbsorption(absorption);
+        damageablePart.currentHealth = Math.min(damageablePart.getMaxHealth(), currentHealth);
+        return true;
+    }
+
     public static class Handler implements IMessageHandler<MessageUpdatePart, IMessage> {
 
         @Override
         public IMessage onMessage(MessageUpdatePart message, MessageContext ctx) {
-            if (message.id < 1 || message.id > 8
+            if (message == null || message.id < 1
+                || message.id > 8
                 || message.maxHealth <= 0
                 || Float.isNaN(message.currentHealth)
                 || Float.isInfinite(message.currentHealth)

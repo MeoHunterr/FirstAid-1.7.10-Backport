@@ -113,7 +113,7 @@ firstaid.config.armortooltipmode.tooltip=Controls how locational armor values ar
 firstaid.config.enableeastereggs=Enable easter eggs
 firstaid.config.enableeastereggs.tooltip=Enables fun visual easter eggs on special dates
 firstaid.config.enablelowhealthheartbeat=Enable low-health heartbeat
-firstaid.config.enablelowhealthheartbeat.tooltip=Set to true to play a continuous low-health heartbeat sound when HEAD or BODY is at or below 25% HP (off by default)
+firstaid.config.enablelowhealthheartbeat.tooltip=Set to true to play a continuous low-health heartbeat sound when HEAD or BODY is at or below 25%% HP (off by default)
 firstaid.config.armorenchantmentmode=Armor enchantment mode
 firstaid.config.armorenchantmentmode.tooltip=Specifies whether armor enchantments are calculated locally on the hit slot or globally like vanilla
 
@@ -125,3 +125,90 @@ firstaid.specificarmor= +%s Locational Armor
 firstaid.specificarmor.take= -%s Locational Armor
 firstaid.specifictoughness= +%s Locational Armor Toughness
 firstaid.specifictoughness.take= -%s Locational Armor Toughness
+
+firstaid.config.morphinepotionid=Morphine potion ID
+firstaid.config.morphinepotionid.tooltip=Potion ID for Morphine (-1 = auto-allocate free ID in 24..127). Requires restart
+firstaid.config.maxhealthhead=Max health (Head)
+firstaid.config.maxhealthhead.tooltip=Max health of the head (2 = 1 heart)
+firstaid.config.maxhealthleftarm=Max health (Left Arm)
+firstaid.config.maxhealthleftarm.tooltip=Max health of the left arm (2 = 1 heart)
+firstaid.config.maxhealthleftleg=Max health (Left Leg)
+firstaid.config.maxhealthleftleg.tooltip=Max health of the left leg (2 = 1 heart)
+firstaid.config.maxhealthleftfoot=Max health (Left Foot)
+firstaid.config.maxhealthleftfoot.tooltip=Max health of the left foot (2 = 1 heart)
+firstaid.config.maxhealthbody=Max health (Body)
+firstaid.config.maxhealthbody.tooltip=Max health of the body (2 = 1 heart)
+firstaid.config.maxhealthrightarm=Max health (Right Arm)
+firstaid.config.maxhealthrightarm.tooltip=Max health of the right arm (2 = 1 heart)
+firstaid.config.maxhealthrightleg=Max health (Right Leg)
+firstaid.config.maxhealthrightleg.tooltip=Max health of the right leg (2 = 1 heart)
+firstaid.config.maxhealthrightfoot=Max health (Right Foot)
+firstaid.config.maxhealthrightfoot.tooltip=Max health of the right foot (2 = 1 heart)
+firstaid.config.causedeathhead=Head can cause death
+firstaid.config.causedeathhead.tooltip=True if the head dropping to 0 health causes death
+firstaid.config.causedeathbody=Body can cause death
+firstaid.config.causedeathbody.tooltip=True if the body dropping to 0 health causes death
+firstaid.config.headarmormultiplier=Head armor multiplier
+firstaid.config.headarmormultiplier.tooltip=Multiplier applied to helmet armor value for the head
+firstaid.config.headarmoroffset=Head armor offset
+firstaid.config.headarmoroffset.tooltip=Flat armor offset added to the head when wearing a helmet
+firstaid.config.chestarmormultiplier=Chest armor multiplier
+firstaid.config.chestarmormultiplier.tooltip=Multiplier applied to chestplate armor value for torso and arms
+firstaid.config.chestarmoroffset=Chest armor offset
+firstaid.config.chestarmoroffset.tooltip=Flat armor offset added to torso and arms when wearing a chestplate
+firstaid.config.legsarmormultiplier=Legs armor multiplier
+firstaid.config.legsarmormultiplier.tooltip=Multiplier applied to leggings armor value for the legs
+firstaid.config.legsarmoroffset=Legs armor offset
+firstaid.config.legsarmoroffset.tooltip=Flat armor offset added to the legs when wearing leggings
+firstaid.config.feetarmormultiplier=Feet armor multiplier
+firstaid.config.feetarmormultiplier.tooltip=Multiplier applied to boots armor value for the feet
+firstaid.config.feetarmoroffset=Feet armor offset
+firstaid.config.feetarmoroffset.tooltip=Flat armor offset added to the feet when wearing boots
+firstaid.config.enchantmentmultiplier=Local enchantment multiplier
+firstaid.config.enchantmentmultiplier.tooltip=Multiplier for local armor enchantment protection values (1..4)
+firstaid.config.overrideresourcelocations=Enchantment override IDs
+firstaid.config.overrideresourcelocations.tooltip=Enchantment names or IDs using custom local multipliers
+firstaid.config.overridemultipliers=Enchantment override multipliers
+firstaid.config.overridemultipliers.tooltip=Custom local multiplier values matching Enchantment override IDs (1..4)
+firstaid.config.enabledebuffs=Enable debuffs
+firstaid.config.enabledebuffs.tooltip=Master toggle for all body part debuffs
+firstaid.config.headblindness=Head blindness
+firstaid.config.headblindness.tooltip=Enable blindness debuff on head damage
+firstaid.config.headnausea=Head nausea
+firstaid.config.headnausea.tooltip=Enable nausea debuff on head damage
+firstaid.config.bodynausea=Body nausea
+firstaid.config.bodynausea.tooltip=Enable nausea debuff on body damage
+firstaid.config.bodyweakness=Body weakness
+firstaid.config.bodyweakness.tooltip=Enable weakness debuff on low body health
+firstaid.config.armsminingfatigue=Arms mining fatigue
+firstaid.config.armsminingfatigue.tooltip=Enable mining fatigue debuff on low arm health
+firstaid.config.legsandfeetslowness=Legs & feet slowness
+firstaid.config.legsandfeetslowness.tooltip=Enable slowness debuff on low leg or foot health
+firstaid.config.debuffs.head=Head debuffs
+firstaid.config.debuffs.head.tooltip=Condition thresholds for head debuffs
+firstaid.config.debuffs.body=Body debuffs
+firstaid.config.debuffs.body.tooltip=Condition thresholds for body debuffs
+firstaid.config.debuffs.arms=Arms debuffs
+firstaid.config.debuffs.arms.tooltip=Condition thresholds for arm debuffs
+firstaid.config.debuffs.legsandfeet=Legs & feet debuffs
+firstaid.config.debuffs.legsandfeet.tooltip=Condition thresholds for leg and foot debuffs
+firstaid.config.debuffs.head.blindness=Head blindness conditions
+firstaid.config.debuffs.head.blindness.tooltip=Damage thresholds and durations for head blindness
+firstaid.config.debuffs.head.nausea=Head nausea conditions
+firstaid.config.debuffs.head.nausea.tooltip=Damage thresholds and durations for head nausea
+firstaid.config.debuffs.body.nausea=Body nausea conditions
+firstaid.config.debuffs.body.nausea.tooltip=Damage thresholds and durations for body nausea
+firstaid.config.debuffs.body.weakness=Body weakness conditions
+firstaid.config.debuffs.body.weakness.tooltip=Health ratio thresholds and amplifiers for body weakness
+firstaid.config.debuffs.arms.miningfatigue=Arms mining fatigue conditions
+firstaid.config.debuffs.arms.miningfatigue.tooltip=Health ratio thresholds and amplifiers for arm mining fatigue
+firstaid.config.debuffs.legsandfeet.slowness=Legs & feet slowness conditions
+firstaid.config.debuffs.legsandfeet.slowness.tooltip=Health ratio thresholds and amplifiers for leg and foot slowness
+firstaid.config.damagetaken=Damage taken thresholds
+firstaid.config.damagetaken.tooltip=Damage needed to trigger each on-hit debuff tier (sorted descending, 2 = 1 heart)
+firstaid.config.debufflength=Debuff durations (ticks)
+firstaid.config.debufflength.tooltip=Duration in ticks matching each Damage taken threshold
+firstaid.config.healthpercentageleft=Health ratio thresholds
+firstaid.config.healthpercentageleft.tooltip=Remaining health ratio needed to trigger each constant debuff tier (sorted ascending, 0.0..1.0)
+firstaid.config.debuffstrength=Debuff strengths
+firstaid.config.debuffstrength.tooltip=Potion level matching each Health ratio threshold (1 = level I)

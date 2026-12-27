@@ -3,4 +3,6 @@ plugins {
     id("com.gtnewhorizons.gtnhconvention")
 }
 
-version = "1.1.1"
+if (System.getenv("VERSION").isNullOrBlank()) {
+    version = "1.1.1"
+}

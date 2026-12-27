@@ -104,6 +104,7 @@ public class FirstAid {
         LOG.debug("Cleaning up server player state");
         PlayerDataManager.tutorialDone.clear();
         EventHandler.INSTANCE.clearPendingDeathRespawns();
+        EventHandler.INSTANCE.clearServerTasks();
         isSynced = false;
     }
 }

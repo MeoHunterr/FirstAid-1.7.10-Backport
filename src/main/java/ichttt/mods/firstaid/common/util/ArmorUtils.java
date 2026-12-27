@@ -1,6 +1,7 @@
 package ichttt.mods.firstaid.common.util;
 
 import java.util.Locale;
+import java.util.Random;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -23,6 +24,8 @@ import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
 import ichttt.mods.firstaid.common.FirstAidConfig;
 
 public class ArmorUtils {
+
+    private static final Random FALLBACK_RANDOM = new Random();
 
     private static FirstAidConfig.LocationalArmor getLocationalArmorConfig() {
         return FirstAid.activeLocationalArmorConfig != null ? FirstAid.activeLocationalArmorConfig
@@ -79,9 +82,10 @@ public class ArmorUtils {
 
     public static float applyArmor(@Nonnull EntityPlayer player, @Nullable ItemStack itemStack,
         @Nonnull DamageSource source, double damage, int slot) {
-        if (source.isUnblockable() || itemStack == null
-            || itemStack.getItem() == null
+        if (itemStack == null || itemStack.getItem() == null
             || itemStack.stackSize <= 0
+            || Double.isNaN(damage)
+            || Double.isInfinite(damage)
             || damage <= 0.0D
             || !CommonUtils.isValidArmorSlot(slot)) {
             return (float) damage;
@@ -95,9 +99,24 @@ public class ArmorUtils {
                 return (float) damage;
             }
             ISpecialArmor.ArmorProperties prop = rawProp.copy();
-            double scaledRatio = Math.min(0.8D, Math.max(0.0D, prop.AbsorbRatio * getArmorMultiplier(slot)));
-            double absorb = Math.min(prop.AbsorbMax, damage * scaledRatio);
-            if (absorb > 0.0D) {
+            if (Double.isNaN(prop.AbsorbRatio) || Double.isInfinite(prop.AbsorbRatio) || prop.AbsorbMax <= 0) {
+                return (float) damage;
+            }
+            double multiplier = getArmorMultiplier(slot);
+            if (Double.isNaN(multiplier) || Double.isInfinite(multiplier)) {
+                return (float) damage;
+            }
+            double rawScaledRatio = prop.AbsorbRatio * multiplier;
+            if (Double.isNaN(rawScaledRatio) || Double.isInfinite(rawScaledRatio)) {
+                return (float) damage;
+            }
+            double scaledRatio = Math.min(1.0D, Math.max(0.0D, rawScaledRatio));
+            double maxAbsorb = prop.AbsorbMax == Integer.MAX_VALUE ? Double.MAX_VALUE : prop.AbsorbMax / 25.0D;
+            if (Double.isNaN(maxAbsorb) || Double.isInfinite(maxAbsorb)) {
+                return (float) damage;
+            }
+            double absorb = Math.min(maxAbsorb, damage * scaledRatio);
+            if (!Double.isNaN(absorb) && !Double.isInfinite(absorb) && absorb > 0.0D) {
                 int itemDamage = (int) Math.max(1.0D, absorb);
                 specialArmor.damageArmor(player, itemStack, source, itemDamage, slot);
                 if (itemStack.stackSize <= 0) {
@@ -108,7 +127,7 @@ public class ArmorUtils {
             return (float) Math.max(0.0D, damage);
         }
 
-        if (item instanceof ItemArmor) {
+        if (!source.isUnblockable() && item instanceof ItemArmor) {
             ItemArmor armor = (ItemArmor) item;
             double totalArmor = applyArmorModifier(slot, armor.damageReduceAmount);
             totalArmor = Math.min(20.0D, Math.max(0.0D, totalArmor));
@@ -163,7 +182,7 @@ public class ArmorUtils {
             if (stack == null || stack.getItem() == null || stack.stackSize <= 0) {
                 return damage;
             }
-            k = calculateEnchantmentModifierLocal(stack, source, enchCfg);
+            k = calculateEnchantmentModifierLocal(player, stack, source, enchCfg);
         }
 
         if (k > 20) {
@@ -177,8 +196,8 @@ public class ArmorUtils {
         return Math.max(0.0F, damage);
     }
 
-    private static int calculateEnchantmentModifierLocal(@Nonnull ItemStack stack, @Nonnull DamageSource source,
-        @Nonnull FirstAidConfig.EnchantmentHandling enchCfg) {
+    private static int calculateEnchantmentModifierLocal(@Nullable EntityPlayer player, @Nonnull ItemStack stack,
+        @Nonnull DamageSource source, @Nonnull FirstAidConfig.EnchantmentHandling enchCfg) {
         NBTTagList enchList = stack.getEnchantmentTagList();
         if (enchList == null || enchList.tagCount() == 0) {
             return 0;
@@ -198,7 +217,14 @@ public class ArmorUtils {
                 }
             }
         }
-        return total;
+        if (total <= 0) {
+            return 0;
+        }
+        if (total > 25) {
+            total = 25;
+        }
+        Random rng = (player != null && player.getRNG() != null) ? player.getRNG() : FALLBACK_RANDOM;
+        return ((total + 1) >> 1) + rng.nextInt((total >> 1) + 1);
     }
 
     private static int getEnchantmentMultiplier(@Nonnull Enchantment ench,

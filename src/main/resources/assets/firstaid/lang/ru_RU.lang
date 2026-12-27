@@ -12,7 +12,7 @@ gui.right_arm=Правая рука
 gui.right_leg=Правая нога
 gui.right_foot=Правая ступня
 gui.apply_hint=Выберите, где применить элемент
-gui.morphine_left=Действие морфина(%s left)
+gui.morphine_left=Действие морфина(%s осталось)
 gui.active_item=В настоящее время активен
 gui.no_sleep_heal=Сон не восстанавливает здоровье
 gui.sleep_heal_amount=Сон восстанавливает %s%% максимальное здоровье
@@ -104,7 +104,7 @@ firstaid.config.displaymode.tooltip=Управляет автоскрытием 
 firstaid.config.enableeastereggs=Включить пасхалки
 firstaid.config.enableeastereggs.tooltip=Включает визуальные пасхалки в особые даты
 firstaid.config.enablelowhealthheartbeat=Сердцебиение при низком здоровье
-firstaid.config.enablelowhealthheartbeat.tooltip=Воспроизводит постоянное сердцебиение, когда голова или тело <= 25% HP (выкл. по умолчанию)
+firstaid.config.enablelowhealthheartbeat.tooltip=Воспроизводит постоянное сердцебиение, когда голова или тело <= 25%% HP (выкл. по умолчанию)
 firstaid.config.enchantmenthandling=Обработка чар
 firstaid.config.enchantmenthandling.tooltip=Настраивает расчёт чар брони
 firstaid.config.flash=Мигание HUD при изменении здоровья
@@ -115,7 +115,7 @@ firstaid.config.locationalarmor=Локальная броня
 firstaid.config.locationalarmor.tooltip=Настраивает множители и смещения локальной брони
 firstaid.config.overlaymode=Режим оверлея
 firstaid.config.overlaymode.tooltip=Выбирает стиль HUD (OFF, NUMBERS, HEARTS, PLAYER_MODEL и т.д.)
-firstaid.config.resistancereductionpercentperlevel=Снижение урона Сопротивления за уровень (%)
+firstaid.config.resistancereductionpercentperlevel=Снижение урона Сопротивления за уровень (%%)
 firstaid.config.resistancereductionpercentperlevel.tooltip=Процент снижения урона за каждый уровень эффекта Сопротивления (ваниль: 20)
 firstaid.config.sethealth=Отслеживать setHealth
 firstaid.config.sethealth.tooltip=Если включено, сервер перехватывает вызовы setHealth от других модов
@@ -127,3 +127,90 @@ firstaid.config.vanillahealthcalculation=Расчёт ванильного зд�
 firstaid.config.vanillahealthcalculation.tooltip=Задаёт способ расчёта ванильного здоровья по частям тела
 firstaid.config.visibledurationticks=Длительность показа HUD (тики)
 firstaid.config.visibledurationticks.tooltip=Сколько тиков (20 тиков = 1 сек.) показывать HUD после изменения здоровья (-1 = всегда)
+
+firstaid.config.morphinepotionid=ID эффекта морфина
+firstaid.config.morphinepotionid.tooltip=ID зелья морфина (-1 = автовыбор свободного ID в 24..127). Требуется перезапуск
+firstaid.config.maxhealthhead=Макс. здоровье (Голова)
+firstaid.config.maxhealthhead.tooltip=Максимальное здоровье головы (2 = 1 сердце)
+firstaid.config.maxhealthleftarm=Макс. здоровье (Левая рука)
+firstaid.config.maxhealthleftarm.tooltip=Максимальное здоровье левой руки (2 = 1 сердце)
+firstaid.config.maxhealthleftleg=Макс. здоровье (Левая нога)
+firstaid.config.maxhealthleftleg.tooltip=Максимальное здоровье левой ноги (2 = 1 сердце)
+firstaid.config.maxhealthleftfoot=Макс. здоровье (Левая ступня)
+firstaid.config.maxhealthleftfoot.tooltip=Максимальное здоровье левой ступни (2 = 1 сердце)
+firstaid.config.maxhealthbody=Макс. здоровье (Тело)
+firstaid.config.maxhealthbody.tooltip=Максимальное здоровье тела (2 = 1 сердце)
+firstaid.config.maxhealthrightarm=Макс. здоровье (Правая рука)
+firstaid.config.maxhealthrightarm.tooltip=Максимальное здоровье правой руки (2 = 1 сердце)
+firstaid.config.maxhealthrightleg=Макс. здоровье (Правая нога)
+firstaid.config.maxhealthrightleg.tooltip=Максимальное здоровье правой ноги (2 = 1 сердце)
+firstaid.config.maxhealthrightfoot=Макс. здоровье (Правая ступня)
+firstaid.config.maxhealthrightfoot.tooltip=Максимальное здоровье правой ступни (2 = 1 сердце)
+firstaid.config.causedeathhead=Смерть от головы
+firstaid.config.causedeathhead.tooltip=Если включено, обнуление здоровья головы убивает игрока
+firstaid.config.causedeathbody=Смерть от тела
+firstaid.config.causedeathbody.tooltip=Если включено, обнуление здоровья тела убивает игрока
+firstaid.config.headarmormultiplier=Множитель брони (Голова)
+firstaid.config.headarmormultiplier.tooltip=Множитель показателя брони шлема для головы
+firstaid.config.headarmoroffset=Смещение брони (Голова)
+firstaid.config.headarmoroffset.tooltip=Фиксированная прибавка брони для головы при ношении шлема
+firstaid.config.chestarmormultiplier=Множитель брони (Грудь)
+firstaid.config.chestarmormultiplier.tooltip=Множитель показателя брони нагрудника для тела и рук
+firstaid.config.chestarmoroffset=Смещение брони (Грудь)
+firstaid.config.chestarmoroffset.tooltip=Фиксированная прибавка брони для тела и рук при ношении нагрудника
+firstaid.config.legsarmormultiplier=Множитель брони (Ноги)
+firstaid.config.legsarmormultiplier.tooltip=Множитель показателя брони поножей для ног
+firstaid.config.legsarmoroffset=Смещение брони (Ноги)
+firstaid.config.legsarmoroffset.tooltip=Фиксированная прибавка брони для ног при ношении поножей
+firstaid.config.feetarmormultiplier=Множитель брони (Ступни)
+firstaid.config.feetarmormultiplier.tooltip=Множитель показателя брони ботинок для ступней
+firstaid.config.feetarmoroffset=Смещение брони (Ступни)
+firstaid.config.feetarmoroffset.tooltip=Фиксированная прибавка брони для ступней при ношении ботинок
+firstaid.config.enchantmentmultiplier=Локальный множитель чар
+firstaid.config.enchantmentmultiplier.tooltip=Множитель локальной защиты чар брони (1..4)
+firstaid.config.overrideresourcelocations=Исключения чар (ID)
+firstaid.config.overrideresourcelocations.tooltip=Имена или ID чар с индивидуальным локальным множителем
+firstaid.config.overridemultipliers=Множители исключений чар
+firstaid.config.overridemultipliers.tooltip=Индивидуальные локальные множители для списка исключений чар (1..4)
+firstaid.config.enabledebuffs=Включить эффекты
+firstaid.config.enabledebuffs.tooltip=Общий переключатель всех негативных эффектов частей тела
+firstaid.config.headblindness=Слепота (Голова)
+firstaid.config.headblindness.tooltip=Включить слепоту при получении урона в голову
+firstaid.config.headnausea=Тошнота (Голова)
+firstaid.config.headnausea.tooltip=Включить тошноту при получении урона в голову
+firstaid.config.bodynausea=Тошнота (Тело)
+firstaid.config.bodynausea.tooltip=Включить тошноту при получении урона в тело
+firstaid.config.bodyweakness=Слабость (Тело)
+firstaid.config.bodyweakness.tooltip=Включить слабость при низком здоровье тела
+firstaid.config.armsminingfatigue=Утомление (Руки)
+firstaid.config.armsminingfatigue.tooltip=Включить утомление при низком здоровье рук
+firstaid.config.legsandfeetslowness=Замедление (Ноги и ступни)
+firstaid.config.legsandfeetslowness.tooltip=Включить замедление при низком здоровье ног или ступней
+firstaid.config.debuffs.head=Эффекты головы
+firstaid.config.debuffs.head.tooltip=Пороги срабатывания эффектов головы
+firstaid.config.debuffs.body=Эффекты тела
+firstaid.config.debuffs.body.tooltip=Пороги срабатывания эффектов тела
+firstaid.config.debuffs.arms=Эффекты рук
+firstaid.config.debuffs.arms.tooltip=Пороги срабатывания эффектов рук
+firstaid.config.debuffs.legsandfeet=Эффекты ног и ступней
+firstaid.config.debuffs.legsandfeet.tooltip=Пороги срабатывания эффектов ног и ступней
+firstaid.config.debuffs.head.blindness=Условия слепоты (Голова)
+firstaid.config.debuffs.head.blindness.tooltip=Пороги урона и длительности слепоты головы
+firstaid.config.debuffs.head.nausea=Условия тошноты (Голова)
+firstaid.config.debuffs.head.nausea.tooltip=Пороги урона и длительности тошноты головы
+firstaid.config.debuffs.body.nausea=Условия тошноты (Тело)
+firstaid.config.debuffs.body.nausea.tooltip=Пороги урона и длительности тошноты тела
+firstaid.config.debuffs.body.weakness=Условия слабости (Тело)
+firstaid.config.debuffs.body.weakness.tooltip=Пороги доли здоровья и уровни слабости тела
+firstaid.config.debuffs.arms.miningfatigue=Условия утомления (Руки)
+firstaid.config.debuffs.arms.miningfatigue.tooltip=Пороги доли здоровья и уровни утомления рук
+firstaid.config.debuffs.legsandfeet.slowness=Условия замедления (Ноги/ступни)
+firstaid.config.debuffs.legsandfeet.slowness.tooltip=Пороги доли здоровья и уровни замедления ног и ступней
+firstaid.config.damagetaken=Пороги полученного урона
+firstaid.config.damagetaken.tooltip=Урон для срабатывания каждого уровня эффекта (по убыванию, 2 = 1 сердце)
+firstaid.config.debufflength=Длительности эффектов (тики)
+firstaid.config.debufflength.tooltip=Длительность в тиках для каждого порога полученного урона
+firstaid.config.healthpercentageleft=Пороги доли оставшегося здоровья
+firstaid.config.healthpercentageleft.tooltip=Доля оставшегося здоровья для каждого уровня постоянного эффекта (по возрастанию, 0.0..1.0)
+firstaid.config.debuffstrength=Уровни эффектов
+firstaid.config.debuffstrength.tooltip=Уровень зелья для каждого порога доли здоровья (1 = уровень I)

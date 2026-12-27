@@ -97,6 +97,7 @@ public class DataWatcherWrapper extends DataWatcher {
                     for (AbstractDamageablePart part : damageModel) {
                         part.currentHealth = part.getMaxHealth();
                     }
+                    damageModel.scheduleResync();
                 } else if (FirstAidConfig.watchSetHealth && !Float.isInfinite(aFloat)
                     && !Float.isNaN(aFloat)
                     && aFloat > 0F
@@ -121,6 +122,7 @@ public class DataWatcherWrapper extends DataWatcher {
                                         -healed,
                                         player,
                                         DamageSource.magic,
+                                        true,
                                         true,
                                         true);
                                 } else {

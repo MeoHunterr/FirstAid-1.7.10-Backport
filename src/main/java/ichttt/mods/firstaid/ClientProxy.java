@@ -31,6 +31,7 @@ import ichttt.mods.firstaid.client.util.HealthRenderUtils;
 import ichttt.mods.firstaid.common.FirstAidConfig;
 import ichttt.mods.firstaid.common.damagesystem.eep.PlayerDataManager;
 import ichttt.mods.firstaid.common.network.MessageConfiguration;
+import ichttt.mods.firstaid.common.network.MessageUpdatePart;
 
 @SideOnly(Side.CLIENT)
 public class ClientProxy extends CommonProxy {
@@ -124,24 +125,11 @@ public class ClientProxy extends CommonProxy {
     @Override
     public void handleUpdatePart(EnumPlayerPart part, int maxHealth, float absorption, float currentHealth) {
         EntityPlayer player = Minecraft.getMinecraft().thePlayer;
-        if (player == null || part == null
-            || maxHealth <= 0
-            || Float.isNaN(absorption)
-            || Float.isInfinite(absorption)
-            || absorption < 0F
-            || Float.isNaN(currentHealth)
-            || Float.isInfinite(currentHealth)
-            || currentHealth < 0F) {
+        if (player == null) {
             return;
         }
         AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
-        if (damageModel == null) {
-            return;
-        }
-        AbstractDamageablePart damageablePart = damageModel.getFromEnum(part);
-        damageablePart.setMaxHealth(maxHealth);
-        damageablePart.setAbsorption(absorption);
-        damageablePart.currentHealth = Math.min(damageablePart.getMaxHealth(), currentHealth);
+        MessageUpdatePart.applyPartUpdate(damageModel, part, maxHealth, absorption, currentHealth);
     }
 
     @Override

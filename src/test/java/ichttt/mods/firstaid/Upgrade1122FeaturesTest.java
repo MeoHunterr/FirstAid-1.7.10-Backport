@@ -223,17 +223,27 @@ public class Upgrade1122FeaturesTest {
         assertEquals(12.0D, ArmorUtils.applyArmorModifier(EnumPlayerPart.ARMOR_SLOT_HELMET, 2.0D), 0.001D);
 
         // Local enchantment: Feather Falling II (1.7.10 calcModifierDamage = floor((6 + 4) * 2.5 / 3) = 8)
-        // With override multiplier = 1: k = 8 * 1 = 8 -> 10 * (25 - 8) / 25 = 6.8F (without override: k=20 -> 2.0F!)
+        // With override multiplier = 1: total = 8 -> 1.7.10 randomized EPF k in [4, 8] -> damage in [6.8F, 8.4F]
+        // (without override: total = 32 -> cap 25 -> k in [13, 20] -> damage in [2.0F, 4.8F])
         ItemStack bootsFF = new ItemStack(Items.iron_boots);
         bootsFF.addEnchantment(Enchantment.featherFalling, 2);
-        float afterFF = ArmorUtils.applyEnchantmentModifiers(player, bootsFF, DamageSource.fall, 10.0F);
-        assertEquals("Feather Falling override must use multiplier 1, not 4", 6.8F, afterFF, 0.001F);
+        for (int i = 0; i < 20; i++) {
+            float afterFF = ArmorUtils.applyEnchantmentModifiers(player, bootsFF, DamageSource.fall, 10.0F);
+            assertTrue(
+                "Feather Falling override must use multiplier 1 (expected [6.8, 8.4], got " + afterFF + ")",
+                afterFF >= 6.8F - 0.001F && afterFF <= 8.4F + 0.001F);
+        }
 
-        // Protection I on helmet (calcModifierDamage = 1) uses default multiplier 4 -> k = 4 -> 10 * 21 / 25 = 8.4F
+        // Protection I on helmet (calcModifierDamage = 1) uses default multiplier 4 -> total = 4
+        // 1.7.10 randomized EPF k in [2, 4] -> damage in [8.4F, 9.2F] (without 4x multiplier: k = 1 -> 9.6F)
         ItemStack helmProt = new ItemStack(Items.iron_helmet);
         helmProt.addEnchantment(Enchantment.protection, 1);
-        float afterProt = ArmorUtils.applyEnchantmentModifiers(player, helmProt, new DamageSource("mob"), 10.0F);
-        assertEquals("Protection must use local multiplier 4", 8.4F, afterProt, 0.001F);
+        for (int i = 0; i < 20; i++) {
+            float afterProt = ArmorUtils.applyEnchantmentModifiers(player, helmProt, new DamageSource("mob"), 10.0F);
+            assertTrue(
+                "Protection must use local multiplier 4 with 1.7.10 EPF range [8.4, 9.2] (got " + afterProt + ")",
+                afterProt >= 8.4F - 0.001F && afterProt <= 9.2F + 0.001F);
+        }
 
         // GLOBAL_ENCHANTMENTS mode reads full armorInventory without 4x local multiplier
         FirstAidConfig.enchantmentHandling.armorEnchantmentMode = FirstAidConfig.ArmorEnchantmentMode.GLOBAL_ENCHANTMENTS;

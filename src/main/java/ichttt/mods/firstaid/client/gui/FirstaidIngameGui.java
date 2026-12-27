@@ -41,6 +41,14 @@ public class FirstaidIngameGui extends Gui {
         this.zLevel = -90.0F;
     }
 
+    public void resetState() {
+        this.playerHealth = 0;
+        this.lastPlayerHealth = 0;
+        this.lastSystemTime = 0L;
+        this.healthUpdateCounter = 0L;
+        this.zLevel = -90.0F;
+    }
+
     public void renderHealth(RenderGameOverlayEvent.Pre preEvent, int width, int height) {
         Minecraft mc = Minecraft.getMinecraft();
         if (!(mc.renderViewEntity instanceof EntityPlayer) || mc.thePlayer == null) {
@@ -146,8 +154,11 @@ public class FirstaidIngameGui extends Gui {
                     if (thisHalfCritical) {
                         float oldZ = this.zLevel;
                         this.zLevel += 1000.0F;
-                        this.drawTexturedModalRect(x, y, margin + 63, 9 * 5, 9, 9);
-                        this.zLevel = oldZ;
+                        try {
+                            this.drawTexturedModalRect(x, y, margin + 63, 9 * 5, 9, 9);
+                        } finally {
+                            this.zLevel = oldZ;
+                        }
                     }
                     if (i * 2 + 1 < healthLast) {
                         this.drawTexturedModalRect(
@@ -174,8 +185,11 @@ public class FirstaidIngameGui extends Gui {
                     if (thisHalfCritical) {
                         float oldZ = this.zLevel;
                         this.zLevel += 1000.0F;
-                        this.drawTexturedModalRect(x, y, margin + 45, 9 * 5, 9, 9);
-                        this.zLevel = oldZ;
+                        try {
+                            this.drawTexturedModalRect(x, y, margin + 45, 9 * 5, 9, 9);
+                        } finally {
+                            this.zLevel = oldZ;
+                        }
                     }
                     if (i * 2 + 1 < health) {
                         this.drawTexturedModalRect(

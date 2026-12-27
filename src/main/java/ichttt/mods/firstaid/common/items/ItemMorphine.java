@@ -23,6 +23,9 @@ public class ItemMorphine extends Item {
 
     @Override
     public ItemStack onEaten(ItemStack stack, World world, EntityPlayer player) {
+        if (stack == null || stack.stackSize <= 0) {
+            return null;
+        }
         if (!world.isRemote) {
             AbstractPlayerDamageModel damageModel = PlayerDataManager.getDamageModel(player);
             if (damageModel != null) {
@@ -35,7 +38,7 @@ public class ItemMorphine extends Item {
         if (!player.capabilities.isCreativeMode) {
             stack.stackSize--;
         }
-        return stack;
+        return stack.stackSize <= 0 ? null : stack;
     }
 
     @Override

@@ -138,18 +138,30 @@ public class ArmorAndDispatchTest {
     }
 
     @Test
-    public void testBug07_specialArmorRatioIsSafelyCappedBelow100Percent() {
+    public void testBug07_specialArmorRatioIsCappedAt100PercentAndUsesForgeUnits() {
         TestHarness.TestPlayerMP player = TestHarness.createServerPlayer(serverWorld, "SpecialHelmetUser");
-        // 16% vanilla AbsorbRatio on helmet (modifier 6.5 -> 1.04 unclamped) must NOT grant 100% invulnerability
-        Item strongHelmet = new FixedRatioSpecialArmor(0.16D);
+        // 16% vanilla AbsorbRatio on helmet (multiplier 6.0 -> 0.96 scaled ratio) -> absorbs 9.6 of 10.0
+        Item strongHelmet = new FixedRatioSpecialArmor(0.16D, Integer.MAX_VALUE);
         ItemStack stack = new ItemStack(strongHelmet, 1);
         player.inventory.armorInventory[EnumPlayerPart.ARMOR_SLOT_HELMET] = stack;
 
         float remaining = ArmorUtils
             .applyArmor(player, stack, new DamageSource("mob"), 10.0D, EnumPlayerPart.ARMOR_SLOT_HELMET);
-        assertTrue(
-            "ISpecialArmor scaled ratio must be capped safely below 100% (got remaining=" + remaining + ")",
-            remaining >= 2.0F - 0.001F);
+        assertEquals("0.16 * 6.0 = 0.96 scaled ratio leaves 0.4 damage", 0.4F, remaining, 0.001F);
+
+        // 25% vanilla AbsorbRatio on helmet (multiplier 6.0 -> 1.50 unclamped) caps cleanly at 1.0D (0.0F remaining)
+        Item immuneHelmet = new FixedRatioSpecialArmor(0.25D, Integer.MAX_VALUE);
+        ItemStack immuneStack = new ItemStack(immuneHelmet, 1);
+        float immuneRem = ArmorUtils
+            .applyArmor(player, immuneStack, new DamageSource("mob"), 10.0D, EnumPlayerPart.ARMOR_SLOT_HELMET);
+        assertEquals("Scaled ratio must cap at 1.0D without going negative", 0.0F, immuneRem, 0.001F);
+
+        // AbsorbMax is in 1/25 half-heart units (100 / 25.0 = 4.0 half-hearts max absorbed)
+        Item cappedAbsorbHelmet = new FixedRatioSpecialArmor(1.0D, 100);
+        ItemStack cappedStack = new ItemStack(cappedAbsorbHelmet, 1);
+        float cappedRem = ArmorUtils
+            .applyArmor(player, cappedStack, new DamageSource("mob"), 10.0D, EnumPlayerPart.ARMOR_SLOT_HELMET);
+        assertEquals("AbsorbMax=100 must cap absorption at 4.0 damage (100 / 25.0)", 6.0F, cappedRem, 0.001F);
     }
 
     // --- Null / unknown third-party DamageSource safety ---
@@ -350,15 +362,17 @@ public class ArmorAndDispatchTest {
     private static class FixedRatioSpecialArmor extends Item implements ISpecialArmor {
 
         private final double ratio;
+        private final int absorbMax;
 
-        private FixedRatioSpecialArmor(double ratio) {
+        private FixedRatioSpecialArmor(double ratio, int absorbMax) {
             this.ratio = ratio;
+            this.absorbMax = absorbMax;
         }
 
         @Override
         public ArmorProperties getProperties(EntityLivingBase player, ItemStack armor, DamageSource source,
             double damage, int slot) {
-            return new ArmorProperties(0, ratio, Integer.MAX_VALUE);
+            return new ArmorProperties(0, ratio, absorbMax);
         }
 
         @Override

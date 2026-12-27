@@ -149,46 +149,93 @@ public class FirstAidConfig {
             "Enabled additional debug logs - may degrade performance",
             "firstaid.config.debug",
             true);
-        morphinePotionId = configuration.getInt(
+        morphinePotionId = getInt(
             "morphinePotionId",
             CATEGORY_GENERAL,
             -1,
             -1,
             127,
-            "Potion ID for Morphine (-1 = auto-allocate free ID in 24..127)");
+            "Potion ID for Morphine (-1 = auto-allocate free ID in 24..127)",
+            "firstaid.config.morphinepotionid",
+            true);
 
         // Damage System
-        damageSystem.maxHealthHead = configuration
-            .getInt("maxHealthHead", CATEGORY_DAMAGE_SYSTEM, 4, 2, 12, "Max health of the head (2 = 1 heart)");
-        damageSystem.maxHealthLeftArm = configuration
-            .getInt("maxHealthLeftArm", CATEGORY_DAMAGE_SYSTEM, 4, 2, 12, "Max health of the left arm (2 = 1 heart)");
-        damageSystem.maxHealthLeftLeg = configuration
-            .getInt("maxHealthLeftLeg", CATEGORY_DAMAGE_SYSTEM, 4, 2, 12, "Max health of the left leg (2 = 1 heart)");
-        damageSystem.maxHealthLeftFoot = configuration
-            .getInt("maxHealthLeftFoot", CATEGORY_DAMAGE_SYSTEM, 4, 2, 12, "Max health of the left foot (2 = 1 heart)");
-        damageSystem.maxHealthBody = configuration
-            .getInt("maxHealthBody", CATEGORY_DAMAGE_SYSTEM, 6, 2, 12, "Max health of the body (2 = 1 heart)");
-        damageSystem.maxHealthRightArm = configuration
-            .getInt("maxHealthRightArm", CATEGORY_DAMAGE_SYSTEM, 4, 2, 12, "Max health of the right arm (2 = 1 heart)");
-        damageSystem.maxHealthRightLeg = configuration
-            .getInt("maxHealthRightLeg", CATEGORY_DAMAGE_SYSTEM, 4, 2, 12, "Max health of the right leg (2 = 1 heart)");
-        damageSystem.maxHealthRightFoot = configuration.getInt(
+        damageSystem.maxHealthHead = getInt(
+            "maxHealthHead",
+            CATEGORY_DAMAGE_SYSTEM,
+            4,
+            2,
+            12,
+            "Max health of the head (2 = 1 heart)",
+            "firstaid.config.maxhealthhead");
+        damageSystem.maxHealthLeftArm = getInt(
+            "maxHealthLeftArm",
+            CATEGORY_DAMAGE_SYSTEM,
+            4,
+            2,
+            12,
+            "Max health of the left arm (2 = 1 heart)",
+            "firstaid.config.maxhealthleftarm");
+        damageSystem.maxHealthLeftLeg = getInt(
+            "maxHealthLeftLeg",
+            CATEGORY_DAMAGE_SYSTEM,
+            4,
+            2,
+            12,
+            "Max health of the left leg (2 = 1 heart)",
+            "firstaid.config.maxhealthleftleg");
+        damageSystem.maxHealthLeftFoot = getInt(
+            "maxHealthLeftFoot",
+            CATEGORY_DAMAGE_SYSTEM,
+            4,
+            2,
+            12,
+            "Max health of the left foot (2 = 1 heart)",
+            "firstaid.config.maxhealthleftfoot");
+        damageSystem.maxHealthBody = getInt(
+            "maxHealthBody",
+            CATEGORY_DAMAGE_SYSTEM,
+            6,
+            2,
+            12,
+            "Max health of the body (2 = 1 heart)",
+            "firstaid.config.maxhealthbody");
+        damageSystem.maxHealthRightArm = getInt(
+            "maxHealthRightArm",
+            CATEGORY_DAMAGE_SYSTEM,
+            4,
+            2,
+            12,
+            "Max health of the right arm (2 = 1 heart)",
+            "firstaid.config.maxhealthrightarm");
+        damageSystem.maxHealthRightLeg = getInt(
+            "maxHealthRightLeg",
+            CATEGORY_DAMAGE_SYSTEM,
+            4,
+            2,
+            12,
+            "Max health of the right leg (2 = 1 heart)",
+            "firstaid.config.maxhealthrightleg");
+        damageSystem.maxHealthRightFoot = getInt(
             "maxHealthRightFoot",
             CATEGORY_DAMAGE_SYSTEM,
             4,
             2,
             12,
-            "Max health of the right foot (2 = 1 heart)");
-        damageSystem.causeDeathHead = configuration.getBoolean(
+            "Max health of the right foot (2 = 1 heart)",
+            "firstaid.config.maxhealthrightfoot");
+        damageSystem.causeDeathHead = getBoolean(
             "causeDeathHead",
             CATEGORY_DAMAGE_SYSTEM,
             true,
-            "True if the head dropping to 0 health causes death");
-        damageSystem.causeDeathBody = configuration.getBoolean(
+            "True if the head dropping to 0 health causes death",
+            "firstaid.config.causedeathhead");
+        damageSystem.causeDeathBody = getBoolean(
             "causeDeathBody",
             CATEGORY_DAMAGE_SYSTEM,
             true,
-            "True if the body dropping to 0 health causes death");
+            "True if the body dropping to 0 health causes death",
+            "firstaid.config.causedeathbody");
 
         // Internal Healing
         String bandageCat = CATEGORY_INTERNAL_HEALING + ".bandage";
@@ -299,50 +346,70 @@ public class FirstAidConfig {
         configuration.setCategoryRequiresWorldRestart(CATEGORY_ENCHANTMENT_HANDLING, true);
         configuration.setCategoryRequiresMcRestart(CATEGORY_DEBUFFS, true);
 
-        locationalArmor.headArmorMultiplier = clampDouble(
-            configuration
-                .get(CATEGORY_LOCATIONAL_ARMOR, "headArmorMultiplier", 6.0D, "Armor multiplier for head", 1.0D, 16.0D)
-                .getDouble(6.0D),
+        locationalArmor.headArmorMultiplier = getDouble(
+            "headArmorMultiplier",
+            CATEGORY_LOCATIONAL_ARMOR,
+            6.0D,
             1.0D,
-            16.0D);
-        locationalArmor.headArmorOffset = clampDouble(
-            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "headArmorOffset", 1.0D, "Armor offset for head", 0.0D, 4.0D)
-                .getDouble(1.0D),
-            0.0D,
-            4.0D);
-        locationalArmor.chestArmorMultiplier = clampDouble(
-            configuration
-                .get(CATEGORY_LOCATIONAL_ARMOR, "chestArmorMultiplier", 2.5D, "Armor multiplier for chest", 1.0D, 16.0D)
-                .getDouble(2.5D),
+            16.0D,
+            "Armor multiplier for head",
+            "firstaid.config.headarmormultiplier");
+        locationalArmor.headArmorOffset = getDouble(
+            "headArmorOffset",
+            CATEGORY_LOCATIONAL_ARMOR,
             1.0D,
-            16.0D);
-        locationalArmor.chestArmorOffset = clampDouble(
-            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "chestArmorOffset", 0.0D, "Armor offset for chest", 0.0D, 4.0D)
-                .getDouble(0.0D),
             0.0D,
-            4.0D);
-        locationalArmor.legsArmorMultiplier = clampDouble(
-            configuration
-                .get(CATEGORY_LOCATIONAL_ARMOR, "legsArmorMultiplier", 3.0D, "Armor multiplier for legs", 1.0D, 16.0D)
-                .getDouble(3.0D),
+            4.0D,
+            "Armor offset for head",
+            "firstaid.config.headarmoroffset");
+        locationalArmor.chestArmorMultiplier = getDouble(
+            "chestArmorMultiplier",
+            CATEGORY_LOCATIONAL_ARMOR,
+            2.5D,
             1.0D,
-            16.0D);
-        locationalArmor.legsArmorOffset = clampDouble(
-            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "legsArmorOffset", 0.0D, "Armor offset for legs", 0.0D, 4.0D)
-                .getDouble(0.0D),
+            16.0D,
+            "Armor multiplier for chest",
+            "firstaid.config.chestarmormultiplier");
+        locationalArmor.chestArmorOffset = getDouble(
+            "chestArmorOffset",
+            CATEGORY_LOCATIONAL_ARMOR,
             0.0D,
-            4.0D);
-        locationalArmor.feetArmorMultiplier = clampDouble(
-            configuration
-                .get(CATEGORY_LOCATIONAL_ARMOR, "feetArmorMultiplier", 6.0D, "Armor multiplier for feet", 1.0D, 16.0D)
-                .getDouble(6.0D),
+            0.0D,
+            4.0D,
+            "Armor offset for chest",
+            "firstaid.config.chestarmoroffset");
+        locationalArmor.legsArmorMultiplier = getDouble(
+            "legsArmorMultiplier",
+            CATEGORY_LOCATIONAL_ARMOR,
+            3.0D,
             1.0D,
-            16.0D);
-        locationalArmor.feetArmorOffset = clampDouble(
-            configuration.get(CATEGORY_LOCATIONAL_ARMOR, "feetArmorOffset", 0.0D, "Armor offset for feet", 0.0D, 4.0D)
-                .getDouble(0.0D),
+            16.0D,
+            "Armor multiplier for legs",
+            "firstaid.config.legsarmormultiplier");
+        locationalArmor.legsArmorOffset = getDouble(
+            "legsArmorOffset",
+            CATEGORY_LOCATIONAL_ARMOR,
             0.0D,
-            4.0D);
+            0.0D,
+            4.0D,
+            "Armor offset for legs",
+            "firstaid.config.legsarmoroffset");
+        locationalArmor.feetArmorMultiplier = getDouble(
+            "feetArmorMultiplier",
+            CATEGORY_LOCATIONAL_ARMOR,
+            6.0D,
+            1.0D,
+            16.0D,
+            "Armor multiplier for feet",
+            "firstaid.config.feetarmormultiplier");
+        locationalArmor.feetArmorOffset = getDouble(
+            "feetArmorOffset",
+            CATEGORY_LOCATIONAL_ARMOR,
+            0.0D,
+            0.0D,
+            4.0D,
+            "Armor offset for feet",
+            "firstaid.config.feetarmoroffset");
 
         // Enchantment Handling
         enchantmentHandling.armorEnchantmentMode = getEnum(
@@ -353,46 +420,91 @@ public class FirstAidConfig {
             "Specifies whether armor enchantments are calculated locally on the hit slot or globally like vanilla",
             "firstaid.config.armorenchantmentmode",
             true);
-        enchantmentHandling.enchantmentMultiplier = configuration.getInt(
+        enchantmentHandling.enchantmentMultiplier = getInt(
             "enchantmentMultiplier",
             CATEGORY_ENCHANTMENT_HANDLING,
             4,
             1,
             4,
-            "Multiplier for local armor enchantment protection values");
-        enchantmentHandling.overrideEntries.resourceLocation = configuration.getStringList(
-            "overrideResourceLocations",
+            "Multiplier for local armor enchantment protection values",
+            "firstaid.config.enchantmentmultiplier");
+        Property overrideLocProp = configuration.get(
             CATEGORY_ENCHANTMENT_HANDLING,
+            "overrideResourceLocations",
             new String[] { "minecraft:feather_falling" },
             "Enchantment names or IDs with custom local multipliers (e.g. minecraft:feather_falling or enchantment.protect.fall)");
-        enchantmentHandling.overrideEntries.multiplierOverride = clampIntArray(
-            configuration
-                .get(
-                    CATEGORY_ENCHANTMENT_HANDLING,
-                    "overrideMultipliers",
-                    new int[] { 1 },
-                    "Custom multiplier values matching overrideResourceLocations",
-                    1,
-                    4)
-                .getIntList(),
+        overrideLocProp.setLanguageKey("firstaid.config.overrideresourcelocations");
+        enchantmentHandling.overrideEntries.resourceLocation = overrideLocProp.getStringList();
+        Property overrideMultProp = configuration.get(
+            CATEGORY_ENCHANTMENT_HANDLING,
+            "overrideMultipliers",
+            new int[] { 1 },
+            "Custom multiplier values matching overrideResourceLocations",
             1,
             4);
+        overrideMultProp.setLanguageKey("firstaid.config.overridemultipliers");
+        enchantmentHandling.overrideEntries.multiplierOverride = clampIntArray(overrideMultProp.getIntList(), 1, 4);
 
         // Debuffs
-        debuffs.enableDebuffs = configuration
-            .getBoolean("enableDebuffs", CATEGORY_DEBUFFS, true, "Master toggle for all body part debuffs");
-        debuffs.head.blindness = configuration
-            .getBoolean("headBlindness", CATEGORY_DEBUFFS, true, "Enable blindness debuff on head damage");
-        debuffs.head.nausea = configuration
-            .getBoolean("headNausea", CATEGORY_DEBUFFS, true, "Enable nausea debuff on head damage");
-        debuffs.body.nausea = configuration
-            .getBoolean("bodyNausea", CATEGORY_DEBUFFS, true, "Enable nausea debuff on body damage");
-        debuffs.body.weakness = configuration
-            .getBoolean("bodyWeakness", CATEGORY_DEBUFFS, true, "Enable weakness debuff on low body health");
-        debuffs.arms.miningFatigue = configuration
-            .getBoolean("armsMiningFatigue", CATEGORY_DEBUFFS, true, "Enable mining fatigue debuff on low arm health");
-        debuffs.legsAndFeet.slowness = configuration
-            .getBoolean("legsAndFeetSlowness", CATEGORY_DEBUFFS, true, "Enable slowness debuff on low leg/foot health");
+        debuffs.enableDebuffs = getBoolean(
+            "enableDebuffs",
+            CATEGORY_DEBUFFS,
+            true,
+            "Master toggle for all body part debuffs",
+            "firstaid.config.enabledebuffs");
+        debuffs.head.blindness = getBoolean(
+            "headBlindness",
+            CATEGORY_DEBUFFS,
+            true,
+            "Enable blindness debuff on head damage",
+            "firstaid.config.headblindness");
+        debuffs.head.nausea = getBoolean(
+            "headNausea",
+            CATEGORY_DEBUFFS,
+            true,
+            "Enable nausea debuff on head damage",
+            "firstaid.config.headnausea");
+        debuffs.body.nausea = getBoolean(
+            "bodyNausea",
+            CATEGORY_DEBUFFS,
+            true,
+            "Enable nausea debuff on body damage",
+            "firstaid.config.bodynausea");
+        debuffs.body.weakness = getBoolean(
+            "bodyWeakness",
+            CATEGORY_DEBUFFS,
+            true,
+            "Enable weakness debuff on low body health",
+            "firstaid.config.bodyweakness");
+        debuffs.arms.miningFatigue = getBoolean(
+            "armsMiningFatigue",
+            CATEGORY_DEBUFFS,
+            true,
+            "Enable mining fatigue debuff on low arm health",
+            "firstaid.config.armsminingfatigue");
+        debuffs.legsAndFeet.slowness = getBoolean(
+            "legsAndFeetSlowness",
+            CATEGORY_DEBUFFS,
+            true,
+            "Enable slowness debuff on low leg/foot health",
+            "firstaid.config.legsandfeetslowness");
+
+        configuration.setCategoryLanguageKey(CATEGORY_DEBUFFS + ".head", "firstaid.config.debuffs.head");
+        configuration.setCategoryLanguageKey(CATEGORY_DEBUFFS + ".body", "firstaid.config.debuffs.body");
+        configuration.setCategoryLanguageKey(CATEGORY_DEBUFFS + ".arms", "firstaid.config.debuffs.arms");
+        configuration.setCategoryLanguageKey(CATEGORY_DEBUFFS + ".legsandfeet", "firstaid.config.debuffs.legsandfeet");
+        configuration
+            .setCategoryLanguageKey(CATEGORY_DEBUFFS + ".head.blindness", "firstaid.config.debuffs.head.blindness");
+        configuration.setCategoryLanguageKey(CATEGORY_DEBUFFS + ".head.nausea", "firstaid.config.debuffs.head.nausea");
+        configuration.setCategoryLanguageKey(CATEGORY_DEBUFFS + ".body.nausea", "firstaid.config.debuffs.body.nausea");
+        configuration
+            .setCategoryLanguageKey(CATEGORY_DEBUFFS + ".body.weakness", "firstaid.config.debuffs.body.weakness");
+        configuration.setCategoryLanguageKey(
+            CATEGORY_DEBUFFS + ".arms.miningfatigue",
+            "firstaid.config.debuffs.arms.miningfatigue");
+        configuration.setCategoryLanguageKey(
+            CATEGORY_DEBUFFS + ".legsandfeet.slowness",
+            "firstaid.config.debuffs.legsandfeet.slowness");
 
         loadOnHitCondition(
             CATEGORY_DEBUFFS + ".head.blindness",
@@ -517,8 +629,16 @@ public class FirstAidConfig {
 
     private static int getInt(String name, String category, int defaultValue, int min, int max, String comment,
         String langKey) {
+        return getInt(name, category, defaultValue, min, max, comment, langKey, false);
+    }
+
+    private static int getInt(String name, String category, int defaultValue, int min, int max, String comment,
+        String langKey, boolean requiresMcRestart) {
         Property prop = configuration.get(category, name, defaultValue, comment, min, max);
         prop.setLanguageKey(langKey);
+        if (requiresMcRestart) {
+            prop.setRequiresMcRestart(true);
+        }
         int val = prop.getInt(defaultValue);
         return Math.max(min, Math.min(max, val));
     }
@@ -594,6 +714,7 @@ public class FirstAidConfig {
             "How much damage the user must have taken for the debuff to apply at the mapped length. Must be sorted descending. 2 = 1 heart",
             0.0D,
             10.0D);
+        takenProp.setLanguageKey("firstaid.config.damagetaken");
         takenProp.setRequiresMcRestart(true);
         condition.damageTaken = toClampedFloatArray(takenProp.getDoubleList(), 0.0D, 10.0D);
 
@@ -604,6 +725,7 @@ public class FirstAidConfig {
             "How long the debuff should stay in ticks. Matches the corresponding entry in damageTaken",
             0,
             Short.MAX_VALUE);
+        lengthProp.setLanguageKey("firstaid.config.debufflength");
         lengthProp.setRequiresMcRestart(true);
         condition.debuffLength = clampIntArray(lengthProp.getIntList(), 0, Short.MAX_VALUE);
     }
@@ -617,6 +739,7 @@ public class FirstAidConfig {
             "How much health ratio the user must have left for the debuff to apply. Must be sorted ascending (0.0 to 1.0)",
             0.0D,
             1.0D);
+        pctProp.setLanguageKey("firstaid.config.healthpercentageleft");
         pctProp.setRequiresMcRestart(true);
         condition.healthPercentageLeft = toClampedFloatArray(pctProp.getDoubleList(), 0.0D, 1.0D);
 
@@ -627,6 +750,7 @@ public class FirstAidConfig {
             "How strong the potion effect should be (1 = level I). Matches the corresponding entry in healthPercentageLeft",
             0,
             Byte.MAX_VALUE);
+        strProp.setLanguageKey("firstaid.config.debuffstrength");
         strProp.setRequiresMcRestart(true);
         condition.debuffStrength = clampIntArray(strProp.getIntList(), 0, Byte.MAX_VALUE);
     }

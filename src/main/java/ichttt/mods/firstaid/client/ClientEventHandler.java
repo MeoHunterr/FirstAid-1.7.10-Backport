@@ -30,6 +30,7 @@ import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.common.ISpecialArmor;
 import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.event.world.WorldEvent;
 
 import org.lwjgl.opengl.GL11;
 
@@ -68,11 +69,16 @@ public class ClientEventHandler {
     private static final DecimalFormat FORMAT = new DecimalFormat("#.##");
 
     private int bedMeta;
+    private volatile boolean pendingDisconnectCleanup = false;
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.START) {
             return;
+        }
+        if (pendingDisconnectCleanup) {
+            pendingDisconnectCleanup = false;
+            cleanupClientState();
         }
         Minecraft mc = Minecraft.getMinecraft();
         if (mc.thePlayer != null) {
@@ -147,17 +153,31 @@ public class ClientEventHandler {
         }
     }
 
+    public static boolean shouldCancelVanillaHealth(FirstAidConfig.Overlay.VanillaHealthbarMode mode,
+        FirstAidConfig.VanillaHealthCalculationMode calcMode) {
+        return mode == FirstAidConfig.Overlay.VanillaHealthbarMode.HIDE
+            || (mode == FirstAidConfig.Overlay.VanillaHealthbarMode.HIGHLIGHT_CRITICAL_PATH
+                && calcMode == FirstAidConfig.VanillaHealthCalculationMode.AVERAGE_ALL);
+    }
+
+    public static boolean shouldRenderOverlayPass(RenderGameOverlayEvent.ElementType type,
+        FirstAidConfig.Overlay.OverlayMode overlayMode, FirstAidConfig.Overlay.Position pos) {
+        boolean isBottomLeft = overlayMode != FirstAidConfig.Overlay.OverlayMode.OFF
+            && pos == FirstAidConfig.Overlay.Position.BOTTOM_LEFT;
+        return (isBottomLeft && type == RenderGameOverlayEvent.ElementType.TEXT)
+            || (!isBottomLeft && type == RenderGameOverlayEvent.ElementType.ALL);
+    }
+
     @SubscribeEvent
     public void onPreRenderOverlay(RenderGameOverlayEvent.Pre event) {
         if (event.type == RenderGameOverlayEvent.ElementType.HEALTH) {
             FirstAidConfig.Overlay.VanillaHealthbarMode mode = FirstAidConfig.overlay.vanillaHealthBarMode;
-            if (mode != FirstAidConfig.Overlay.VanillaHealthbarMode.NORMAL) {
+            FirstAidConfig.VanillaHealthCalculationMode calcMode = FirstAid.vanillaHealthCalculation != null
+                ? FirstAid.vanillaHealthCalculation
+                : FirstAidConfig.vanillaHealthCalculation;
+            if (shouldCancelVanillaHealth(mode, calcMode)) {
                 event.setCanceled(true);
-                FirstAidConfig.VanillaHealthCalculationMode calcMode = FirstAid.vanillaHealthCalculation != null
-                    ? FirstAid.vanillaHealthCalculation
-                    : FirstAidConfig.vanillaHealthCalculation;
-                if (mode == FirstAidConfig.Overlay.VanillaHealthbarMode.HIGHLIGHT_CRITICAL_PATH
-                    && calcMode == FirstAidConfig.VanillaHealthCalculationMode.AVERAGE_ALL) {
+                if (mode == FirstAidConfig.Overlay.VanillaHealthbarMode.HIGHLIGHT_CRITICAL_PATH) {
                     FirstaidIngameGui.INSTANCE
                         .renderHealth(event, event.resolution.getScaledWidth(), event.resolution.getScaledHeight());
                 }
@@ -167,10 +187,7 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public void onPostRenderOverlay(RenderGameOverlayEvent.Post event) {
-        if (event.type == RenderGameOverlayEvent.ElementType.ALL
-            || (event.type == RenderGameOverlayEvent.ElementType.TEXT
-                && FirstAidConfig.overlay.overlayMode != FirstAidConfig.Overlay.OverlayMode.OFF
-                && FirstAidConfig.overlay.pos == FirstAidConfig.Overlay.Position.BOTTOM_LEFT)) {
+        if (shouldRenderOverlayPass(event.type, FirstAidConfig.overlay.overlayMode, FirstAidConfig.overlay.pos)) {
             Minecraft mc = Minecraft.getMinecraft();
             if (mc.thePlayer == null || !mc.thePlayer.isEntityAlive()) {
                 return;
@@ -438,11 +455,28 @@ public class ClientEventHandler {
 
     @SubscribeEvent
     public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
+        pendingDisconnectCleanup = true;
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(WorldEvent.Unload event) {
+        if (event.world != null && event.world.isRemote) {
+            Minecraft mc = Minecraft.getMinecraft();
+            if (mc != null && mc.theWorld == event.world) {
+                pendingDisconnectCleanup = false;
+                cleanupClientState();
+            }
+        }
+    }
+
+    public void cleanupClientState() {
         DebuffTimedSound.clearActiveSounds();
         HealthRenderUtils.clearState();
+        FirstaidIngameGui.INSTANCE.resetState();
         GuiHealthScreen.INSTANCE = null;
         GuiHealthScreen.isOpen = false;
         HUDHandler.INSTANCE.ticker = -1;
+        PlayerDataManager.tutorialDone.clear();
         FirstAid.initServerConfig();
         ClientConfigurationHandler.clearPendingConfiguration();
     }

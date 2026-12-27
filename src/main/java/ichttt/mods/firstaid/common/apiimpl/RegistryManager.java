@@ -65,7 +65,7 @@ public class RegistryManager {
         distFactory.newStandardBuilder()
             .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_BOOTS, EnumPlayerPart.LEFT_FOOT, EnumPlayerPart.RIGHT_FOOT)
             .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_LEGGINGS, EnumPlayerPart.LEFT_LEG, EnumPlayerPart.RIGHT_LEG)
-            .registerStatic(DamageSource.fall);
+            .registerStatic(DamageSource.fall.damageType, "hotFloor");
 
         distFactory.newStandardBuilder()
             .addDistributionLayer(EnumPlayerPart.ARMOR_SLOT_HELMET, EnumPlayerPart.HEAD)
@@ -103,10 +103,7 @@ public class RegistryManager {
 
         distFactory.newRandomBuilder()
             .tryNoKill()
-            .registerStatic(DamageSource.inWall);
-        distFactory.newRandomBuilder()
-            .tryNoKill()
-            .registerStatic("suffocate");
+            .registerStatic(DamageSource.inWall.damageType, "suffocate", "cramming");
 
         // Dynamic explosion distribution (1.12.2 EqualDamageDistribution, reductionMultiplier = 0.8F)
         distFactory.newEqualBuilder()

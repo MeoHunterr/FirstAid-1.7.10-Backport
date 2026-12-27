@@ -50,7 +50,7 @@ public class Parity1122LangAndAssetsIntegrityTest {
 
     private static final Pattern MOD_LANG_KEY_LITERAL = Pattern.compile(
         "\"(firstaid\\.(?:config|tooltip|tutorial|specificarmor)[A-Za-z0-9_.-]*|gui\\.(?:head|body|left_arm|right_arm|left_leg|right_leg|left_foot|right_foot|apply_hint|morphine_left|active_item|next_heal|no_sleep_heal|sleep_heal_amount)|keybinds\\.[A-Za-z0-9_.-]+|itemGroup\\.firstaid)\"");
-    private static final Pattern FORMAT_SPECIFIER = Pattern.compile("%[0-9.$]*[sdfoxeg%]");
+    private static final Pattern FORMAT_SPECIFIER = Pattern.compile("%[0-9.$]*[sdfoxeg]");
 
     @Test
     public void testEveryTranslationKeyReferencedInJavaExistsInEnUsLang() throws IOException {
@@ -299,7 +299,8 @@ public class Parity1122LangAndAssetsIntegrityTest {
 
     private static List<String> extractFormatSpecs(String text) {
         List<String> specs = new ArrayList<String>();
-        Matcher m = FORMAT_SPECIFIER.matcher(text);
+        String withoutEscapedPercent = text.replace("%%", "");
+        Matcher m = FORMAT_SPECIFIER.matcher(withoutEscapedPercent);
         while (m.find()) {
             specs.add(m.group());
         }

@@ -80,13 +80,8 @@ public class GuiConfigScreen extends GuiConfig {
 
     @Override
     public void initGui() {
-        if (this.entryList != null) {
-            this.entryList.listEntries.addAll(removedEntries);
-        }
+        removedEntries.clear();
         super.initGui();
-        if (this.entryList != null) {
-            this.entryList.listEntries.removeAll(removedEntries);
-        }
         setupButton();
     }
 

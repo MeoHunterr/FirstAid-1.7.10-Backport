@@ -36,6 +36,20 @@ public abstract class DamageDistribution implements IDamageDistribution {
     public static float handleDamageTaken(@Nonnull IDamageDistribution damageDistribution,
         @Nonnull AbstractPlayerDamageModel damageModel, float damage, @Nonnull EntityPlayer player,
         @Nonnull DamageSource source, boolean addStat, boolean redistributeIfLeft) {
+        return handleDamageTaken(
+            damageDistribution,
+            damageModel,
+            damage,
+            player,
+            source,
+            addStat,
+            redistributeIfLeft,
+            false);
+    }
+
+    public static float handleDamageTaken(@Nonnull IDamageDistribution damageDistribution,
+        @Nonnull AbstractPlayerDamageModel damageModel, float damage, @Nonnull EntityPlayer player,
+        @Nonnull DamageSource source, boolean addStat, boolean redistributeIfLeft, boolean triggerOnDeath) {
         if (Float.isNaN(damage) || Float.isInfinite(damage) || damage <= 0F) {
             return 0F;
         }
@@ -85,7 +99,7 @@ public abstract class DamageDistribution implements IDamageDistribution {
         }
 
         if (damageModel.isDead(player)) {
-            CommonUtils.killPlayer(player, source);
+            CommonUtils.killPlayer(player, source, triggerOnDeath);
         }
         return left;
     }

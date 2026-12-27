@@ -274,6 +274,11 @@ public class GuiHealthScreen extends GuiScreen {
         int bedX = (int) (renderBedX * bedScaleFactor);
         int bedY = (int) (renderBedY * bedScaleFactor);
 
+        boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean wasBlend = GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean wasAlphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+        boolean wasLighting = GL11.glIsEnabled(GL11.GL_LIGHTING);
+
         GL11.glPushMatrix();
         try {
             if (sleepHealing > 0.0D) {
@@ -288,7 +293,27 @@ public class GuiHealthScreen extends GuiScreen {
                 renderBedY);
         } finally {
             RenderHelper.disableStandardItemLighting();
-            GL11.glDisable(GL11.GL_LIGHTING);
+            GL11.glDisable(GL12.GL_RESCALE_NORMAL);
+            if (wasLighting) {
+                GL11.glEnable(GL11.GL_LIGHTING);
+            } else {
+                GL11.glDisable(GL11.GL_LIGHTING);
+            }
+            if (wasDepthTest) {
+                GL11.glEnable(GL11.GL_DEPTH_TEST);
+            } else {
+                GL11.glDisable(GL11.GL_DEPTH_TEST);
+            }
+            if (wasBlend) {
+                GL11.glEnable(GL11.GL_BLEND);
+            } else {
+                GL11.glDisable(GL11.GL_BLEND);
+            }
+            if (wasAlphaTest) {
+                GL11.glEnable(GL11.GL_ALPHA_TEST);
+            } else {
+                GL11.glDisable(GL11.GL_ALPHA_TEST);
+            }
             GL11.glPopMatrix();
             GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
         }
